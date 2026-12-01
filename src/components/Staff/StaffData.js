@@ -4,6 +4,11 @@ export const staffMembers = [
     name: "Svitlana",
     image: "Svitlana.jpeg",
     pronouns: "She/Her",
+    works: [
+      { placeholder: true },
+      { placeholder: true },
+      { placeholder: true },
+    ],
     tags: {
       de: [
         "Haarschnitt",
@@ -64,6 +69,11 @@ export const staffMembers = [
     name: "Marat",
     image: "Marat.jpeg",
     pronouns: "He/Him",
+    works: [
+      { placeholder: true },
+      { placeholder: true },
+      { placeholder: true },
+    ],
     tags: {
       de: ["Friseur", "Stylist", "Haarschnitt", "Haarfarbe", "Ukrainisch"],
       en: ["Hairdresser", "Stylist", "Haircut", "Hair Color", "Ukrainian"],

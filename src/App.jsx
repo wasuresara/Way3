@@ -257,11 +257,22 @@ function App({ language: routeLanguage = "de", beta = false }) {
     }, 2500);
   };
 
+  const navItems = beta
+    ? [
+        NAV_ITEMS[0],
+        NAV_ITEMS.find((item) => item.id === "team"),
+        NAV_ITEMS.find((item) => item.id === "prices"),
+        ...NAV_ITEMS.filter(
+          (item) => !["home", "team", "prices"].includes(item.id),
+        ),
+      ]
+    : NAV_ITEMS;
+
   return (
     <div>
       <div className="buttonBox">
         <nav>
-          {NAV_ITEMS.map((item) => (
+          {navItems.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -316,10 +327,12 @@ function App({ language: routeLanguage = "de", beta = false }) {
         <About language={language} />
         <Links language={language} scrollToSection={scrollToSection} />
         <Highlights language={language} />
+        {beta && <Staff language={language} gallery />}
+        {beta && <section className="SpaceSection"></section>}
         <Prices language={language} scrollToSection={scrollToSection} />
         <section className="SpaceSection"></section>
-        <Staff language={language} />
-        <section className="SpaceSection"></section>
+        {!beta && <Staff language={language} />}
+        {!beta && <section className="SpaceSection"></section>}
         <About2 language={language} />
         <Links language={language} scrollToSection={scrollToSection} />
         <LinksModal language={language} />
