@@ -35,10 +35,6 @@ const NAV_ITEMS = [
     },
   },
   {
-    id: "prices",
-    label: { de: "Preise", en: "Prices", uk: "Ціни", ru: "Цены", pl: "Cennik" },
-  },
-  {
     id: "team",
     label: {
       de: "Team",
@@ -47,6 +43,10 @@ const NAV_ITEMS = [
       ru: "Команда",
       pl: "Zespół",
     },
+  },
+  {
+    id: "prices",
+    label: { de: "Preise", en: "Prices", uk: "Ціни", ru: "Цены", pl: "Cennik" },
   },
   {
     id: "karriere",
@@ -316,9 +316,9 @@ function App({ language: routeLanguage = "de", beta = false }) {
         <About language={language} />
         <Links language={language} scrollToSection={scrollToSection} />
         <Highlights language={language} />
-        <Prices language={language} scrollToSection={scrollToSection} />
-        <section className="SpaceSection"></section>
         <Staff language={language} />
+        <section className="SpaceSection"></section>
+        <Prices language={language} scrollToSection={scrollToSection} />
         <section className="SpaceSection"></section>
         <About2 language={language} />
         <Links language={language} scrollToSection={scrollToSection} />

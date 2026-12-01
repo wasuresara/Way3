@@ -115,6 +115,158 @@
   overflow: hidden;
 }
 
+.cardToggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 420px;
+}
+
+.viewWork {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.gallery {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.galleryTop,
+.stage,
+.dots {
+  display: flex;
+  align-items: center;
+}
+
+.galleryTop {
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.counter {
+  margin: 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.galleryClose,
+.arrow,
+.dot,
+.dotActive {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--fg);
+  cursor: pointer;
+  font-family: var(--font-display);
+}
+
+.galleryClose {
+  padding: 6px 10px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.stage {
+  gap: 8px;
+}
+
+.arrow {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  width: 100%;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.slide {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+  min-height: 220px;
+}
+
+.slide img,
+.placeholder {
+  width: 100%;
+  height: 240px;
+  object-fit: cover;
+  display: block;
+}
+
+.placeholder {
+  display: flex;
+  align-items: flex-end;
+  padding: 16px;
+  background:
+    linear-gradient(160deg, rgba(244, 176, 204, 0.55), rgba(156, 210, 214, 0.35)),
+    var(--panel);
+  color: var(--fg);
+  font-family: var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dots {
+  justify-content: center;
+  gap: 8px;
+}
+
+.dot,
+.dotActive {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.dotActive {
+  background: var(--fg);
+}
+
+.soon {
+  margin: 8px 0;
+  text-align: center;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-family: var(--font-display);
+}
+
 .tags {
   font-size: 12px;
   letter-spacing: 0.04em;
@@ -212,11 +364,21 @@
   }
 
   .personBox {
-    flex-direction: row;
     padding: 24px;
-    gap: 28px;
+    gap: 20px;
+    align-items: stretch;
+    text-align: left;
+  }
+
+  .cardToggle {
+    flex-direction: row;
     align-items: flex-start;
     text-align: left;
+  }
+
+  .tagList {
+    justify-content: flex-start;
+    max-width: 520px;
   }
 
   .textSection {
@@ -260,6 +422,12 @@
     box-shadow:
       0 4px 8px rgba(0, 0, 0, 0.3),
       inset 0 0 0 1px rgba(156, 210, 214, 0.4);
+  }
+
+  .galleryClose,
+  .arrow,
+  .dot {
+    background: rgba(255, 255, 255, 0.08);
   }
 
   .button {
