@@ -1,6 +1,6 @@
 # Team work photos
 
-Each person in `src/components/Staff/StaffData.js` has a `works` array. An empty array shows “coming soon” in the current language. Placeholder entries are the soft frames you see until real photos are added.
+Each person in `src/components/Staff/StaffData.js` has a `works` array. The card stays closed until that array contains at least one photo with a `src`. Placeholder entries and an empty array render nothing: no button, no strip, no blank space.
 
 ## Add photos
 
