@@ -3,11 +3,11 @@ import { chairRentals } from "./Stellenangebote";
 import { pick, t } from "../../i18n";
 
 const enquirySubject = {
-  de: "Anfrage Stuhlmiete",
-  en: "Chair rental enquiry",
-  uk: "Запит щодо оренди крісла",
-  ru: "Заявка на аренду кресла",
-  pl: "Zapytanie o wynajem fotela",
+  de: "Anfrage Platzmiete",
+  en: "Place rental enquiry",
+  uk: "Запит щодо оренди місця",
+  ru: "Заявка на аренду места",
+  pl: "Zapytanie o wynajem miejsca",
 };
 
 function Karriere({ language = "de" }) {
@@ -16,11 +16,11 @@ function Karriere({ language = "de" }) {
     <div id="karriere" className={s.container}>
       <h2 className={s.sectionTitle}>
         {t(language, {
-          de: "Stuhl mieten",
-          en: "Rent a chair",
-          uk: "Оренда крісла",
-          ru: "Аренда кресла",
-          pl: "Wynajem fotela",
+          de: "Platz mieten",
+          en: "Rent a place",
+          uk: "Оренда місця",
+          ru: "Аренда места",
+          pl: "Wynajem miejsca",
         })}
       </h2>
 

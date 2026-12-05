@@ -208,4 +208,24 @@ export const betaOnlyMembers = [
   },
 ];
 
-export const betaStaffMembers = [...staffMembers, ...betaOnlyMembers];
+const allInclusiveTags = new Set([
+  "All-inclusive-Dienstleistungen",
+  "All-inclusive Services",
+  "Послуги «все включено»",
+  "Услуги «всё включено»",
+  "Usługi all-inclusive",
+]);
+
+function withoutAllInclusive(member) {
+  if (member.name !== "Svitlana") return member;
+  const tags = {};
+  for (const lang of Object.keys(member.tags)) {
+    tags[lang] = member.tags[lang].filter((tag) => !allInclusiveTags.has(tag));
+  }
+  return { ...member, tags };
+}
+
+export const betaStaffMembers = [
+  ...staffMembers.map(withoutAllInclusive),
+  ...betaOnlyMembers,
+];

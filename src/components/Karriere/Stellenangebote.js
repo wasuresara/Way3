@@ -2,21 +2,21 @@ export const chairRentals = [
   {
     id: 1,
     title: "Friseurplatz",
-    titleEN: "Hairdressing chair",
+    titleEN: "Hairdressing place",
     titleUK: "Місце для перукаря",
     titleRU: "Место для парикмахера",
     titlePL: "Stanowisko fryzjerskie",
     location: "Berlin, Prenzlauerberg",
     description:
-      "Für selbstständige Friseurinnen und Friseure: mieten Sie einen Stuhl im Salon theWAY in Prenzlauer Berg. Sie arbeiten auf eigene Rechnung, mit eigenem Kundenstamm, in einem eingerichteten Salon. Schreiben Sie uns kurz, ab wann Sie einsteigen möchten.",
+      "Für selbstständige Friseurinnen und Friseure: mieten Sie einen Platz im Salon theWAY in Prenzlauer Berg. Sie arbeiten auf eigene Rechnung, mit eigenem Kundenstamm, in einem eingerichteten Salon. Schreiben Sie uns kurz, ab wann Sie einsteigen möchten.",
     descriptionEN:
-      "For self-employed hairdressers: rent a chair at theWAY in Prenzlauer Berg. You work on your own account, with your own clients, in a fully set-up salon. Tell us briefly when you would like to start.",
+      "For self-employed hairdressers: rent a place at theWAY in Prenzlauer Berg. You work on your own account, with your own clients, in a fully set-up salon. Tell us briefly when you would like to start.",
     descriptionUK:
-      "Для самозайнятих перукарів: орендуйте крісло в theWAY у Пренцлауер-Бергу. Ви працюєте на себе, зі своїми клієнтами, у готовому салоні. Напишіть коротко, відколи хочете почати.",
+      "Для самозайнятих перукарів: орендуйте місце в theWAY у Пренцлауер-Бергу. Ви працюєте на себе, зі своїми клієнтами, у готовому салоні. Напишіть коротко, відколи хочете почати.",
     descriptionRU:
-      "Для самозанятых парикмахеров: арендуйте кресло в theWAY в Пренцлауэр-Берге. Вы работаете на себя, со своими клиентами, в готовом салоне. Напишите коротко, с какого момента хотите начать.",
+      "Для самозанятых парикмахеров: арендуйте место в theWAY в Пренцлауэр-Берге. Вы работаете на себя, со своими клиентами, в готовом салоне. Напишите коротко, с какого момента хотите начать.",
     descriptionPL:
-      "Dla fryzjerów na własnej działalności: wynajmij fotel w theWAY na Prenzlauer Bergu. Pracujesz na własny rachunek, ze swoimi klientami, w urządzonym salonie. Napisz krótko, od kiedy chcesz zacząć.",
+      "Dla fryzjerów na własnej działalności: wynajmij miejsce w theWAY na Prenzlauer Bergu. Pracujesz na własny rachunek, ze swoimi klientami, w urządzonym salonie. Napisz krótko, od kiedy chcesz zacząć.",
   },
   {
     id: 2,

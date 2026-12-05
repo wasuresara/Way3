@@ -160,6 +160,10 @@ const groupAlt = {
   pl: "Zespół theWAY",
 };
 
+function hasWorks(member) {
+  return (member.works || []).length > 0;
+}
+
 function Staff({ language = "de", gallery = false }) {
   const [isOpen, setIsOpen] = useState(false);
   const people = gallery ? betaStaffMembers : staffMembers;
@@ -196,7 +200,7 @@ function Staff({ language = "de", gallery = false }) {
             srcSet="/team/team-group-800.jpg 800w, /team/team-group-1536.jpg 1536w"
             sizes="(max-width: 767px) 100vw, 880px"
             width={1536}
-            height={1024}
+            height={880}
             alt={t(language, groupAlt)}
             loading="lazy"
             decoding="async"
@@ -225,7 +229,7 @@ function Staff({ language = "de", gallery = false }) {
               key={member.id}
               className={s.personBox}
               onClick={
-                gallery
+                gallery && hasWorks(member)
                   ? () =>
                       setExpandedId((current) =>
                         current === member.id ? null : member.id,
@@ -269,7 +273,7 @@ function Staff({ language = "de", gallery = false }) {
                   <p className={s.about}>
                     {member.description[language] || member.description.de}
                   </p>
-                  {gallery && (
+                  {gallery && hasWorks(member) && (
                     <button
                       type="button"
                       className={s.button}
@@ -288,7 +292,7 @@ function Staff({ language = "de", gallery = false }) {
                   )}
                 </div>
               </div>
-              {gallery && expandedId === member.id && (
+              {gallery && hasWorks(member) && expandedId === member.id && (
                 <WorkGallery
                   member={member}
                   language={language}

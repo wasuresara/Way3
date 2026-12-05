@@ -119,7 +119,7 @@ const copy = {
     close: "Schließen",
     title: "theWAY",
     greeting:
-      "Hallo! Fragen zu Leistungen, Preisen, Öffnungszeiten oder zur Stuhlmiete?",
+      "Hallo! Fragen zu Leistungen, Preisen, Öffnungszeiten oder zur Platzmiete?",
     placeholder: "Ihre Frage",
     send: "Senden",
     notConfigured: "Der Chat ist noch nicht eingerichtet.",
@@ -137,7 +137,7 @@ const copy = {
     close: "Close",
     title: "theWAY",
     greeting:
-      "Hello! Questions about services, prices, hours, or chair rental?",
+      "Hello! Questions about services, prices, hours, or place rental?",
     placeholder: "Your question",
     send: "Send",
     notConfigured: "Chat is not configured yet.",
@@ -154,7 +154,7 @@ const copy = {
     open: "Відкрити чат",
     close: "Закрити",
     title: "theWAY",
-    greeting: "Вітаємо! Питання про послуги, ціни, години чи оренду крісла?",
+    greeting: "Вітаємо! Питання про послуги, ціни, години чи оренду місця?",
     placeholder: "Ваше питання",
     send: "Надіслати",
     notConfigured: "Чат ще не налаштовано.",
@@ -172,7 +172,7 @@ const copy = {
     close: "Закрыть",
     title: "theWAY",
     greeting:
-      "Здравствуйте! Вопросы об услугах, ценах, часах или аренде кресла?",
+      "Здравствуйте! Вопросы об услугах, ценах, часах или аренде места?",
     placeholder: "Ваш вопрос",
     send: "Отправить",
     notConfigured: "Чат ещё не настроен.",
@@ -190,7 +190,7 @@ const copy = {
     close: "Zamknij",
     title: "theWAY",
     greeting:
-      "Dzień dobry! Pytania o usługi, ceny, godziny albo wynajem fotela?",
+      "Dzień dobry! Pytania o usługi, ceny, godziny albo wynajem miejsca?",
     placeholder: "Twoje pytanie",
     send: "Wyślij",
     notConfigured: "Czat nie jest jeszcze skonfigurowany.",

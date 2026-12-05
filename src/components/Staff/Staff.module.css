@@ -391,7 +391,7 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 3 / 2;
+  aspect-ratio: 1536 / 880;
   border-radius: 16px;
   object-fit: cover;
 }
