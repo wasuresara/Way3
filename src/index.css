@@ -78,10 +78,12 @@ body::before {
   height: 140lvh;
   pointer-events: none;
   background-color: var(--bg);
+  /* Vertical sizes and positions are viewport lengths. The layer starts at
+     -20vh, so a glow that used to sit at 6% of the screen is at 26vh here. */
   background-image:
-    radial-gradient(ellipse 62% 46% at 86% 6%, var(--glow-a), transparent 70%),
-    radial-gradient(ellipse 52% 40% at 4% 92%, var(--glow-b), transparent 72%),
-    radial-gradient(ellipse 42% 32% at 68% 100%, var(--glow-c), transparent 70%);
+    radial-gradient(ellipse 62% 46vh at 86% 26vh, var(--glow-a), transparent 70%),
+    radial-gradient(ellipse 52% 40vh at 4% 112vh, var(--glow-b), transparent 72%),
+    radial-gradient(ellipse 42% 32vh at 68% 120vh, var(--glow-c), transparent 70%);
   transform: translateZ(0);
   -webkit-transform: translateZ(0);
   will-change: transform;
