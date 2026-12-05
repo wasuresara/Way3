@@ -51,11 +51,11 @@ const NAV_ITEMS = [
   {
     id: "karriere",
     label: {
-      de: "Stuhl mieten",
-      en: "Rent a chair",
-      uk: "Оренда крісла",
-      ru: "Аренда кресла",
-      pl: "Wynajem fotela",
+      de: "Platz mieten",
+      en: "Rent a place",
+      uk: "Оренда місця",
+      ru: "Аренда места",
+      pl: "Wynajem miejsca",
     },
   },
 ];

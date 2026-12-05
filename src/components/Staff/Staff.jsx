@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import s from "./Staff.module.css";
 import SvitlanaPhoto from "./Svitlana.jpeg";
 import MaratPhoto from "./Marat.jpeg";
-import { staffMembers } from "./StaffData";
+import { betaStaffMembers, staffMembers } from "./StaffData";
 import { t } from "../../i18n";
 
 const photos = {
@@ -127,8 +127,46 @@ function WorkGallery({ member, language, onClose }) {
   );
 }
 
+function Portrait({ name }) {
+  const slug = name.toLowerCase();
+  const base = `/team/${slug}/portrait`;
+  return (
+    <picture className={s.portrait}>
+      <source
+        type="image/webp"
+        srcSet={`${base}-600.webp 600w, ${base}-900.webp 900w`}
+        sizes="(min-width: 768px) 220px, 180px"
+      />
+      <img
+        className={s.portraitImg}
+        src={`${base}-900.jpg`}
+        srcSet={`${base}-600.jpg 600w, ${base}-900.jpg 900w`}
+        sizes="(min-width: 768px) 220px, 180px"
+        width={900}
+        height={1200}
+        alt={name}
+        loading="lazy"
+        decoding="async"
+      />
+    </picture>
+  );
+}
+
+const groupAlt = {
+  de: "Das Team von theWAY",
+  en: "The theWAY team",
+  uk: "Команда theWAY",
+  ru: "Команда theWAY",
+  pl: "Zespół theWAY",
+};
+
+function hasWorks(member) {
+  return (member.works || []).length > 0;
+}
+
 function Staff({ language = "de", gallery = false }) {
   const [isOpen, setIsOpen] = useState(false);
+  const people = gallery ? betaStaffMembers : staffMembers;
   const [expandedId, setExpandedId] = useState(null);
   const title = t(language, {
     de: "Unser Team",
@@ -150,6 +188,25 @@ function Staff({ language = "de", gallery = false }) {
           pl: "W The Way nasz doświadczony zespół tworzy indywidualne usługi wysokiej jakości, żeby podkreślić Twój styl i charakter. Oto krótki portret naszych specjalistów:",
         })}
       </p>
+      {gallery && (
+        <picture className={s.groupPhoto}>
+          <source
+            type="image/webp"
+            srcSet="/team/team-group-800.webp 800w, /team/team-group-1536.webp 1536w"
+            sizes="(max-width: 767px) 100vw, 880px"
+          />
+          <img
+            src="/team/team-group-1536.jpg"
+            srcSet="/team/team-group-800.jpg 800w, /team/team-group-1536.jpg 1536w"
+            sizes="(max-width: 767px) 100vw, 880px"
+            width={1536}
+            height={880}
+            alt={t(language, groupAlt)}
+            loading="lazy"
+            decoding="async"
+          />
+        </picture>
+      )}
       <button
         type="button"
         onClick={() => setIsOpen((open) => !open)}
@@ -167,12 +224,12 @@ function Staff({ language = "de", gallery = false }) {
       </button>
       {isOpen && (
         <div className={s.TableContainer}>
-          {staffMembers.map((member) => (
+          {people.map((member) => (
             <div
               key={member.id}
               className={s.personBox}
               onClick={
-                gallery
+                gallery && hasWorks(member)
                   ? () =>
                       setExpandedId((current) =>
                         current === member.id ? null : member.id,
@@ -181,7 +238,9 @@ function Staff({ language = "de", gallery = false }) {
               }
             >
               <div className={s.cardBody}>
-                {photos[member.image] && (
+                {gallery ? (
+                  <Portrait name={member.name} />
+                ) : photos[member.image] ? (
                   <img
                     src={photos[member.image]}
                     alt={`${member.name} Photo`}
@@ -189,21 +248,32 @@ function Staff({ language = "de", gallery = false }) {
                     loading="lazy"
                     decoding="async"
                   />
+                ) : (
+                  <div className={s.avatarPlaceholder} aria-hidden="true">
+                    <span>{member.name.slice(0, 1)}</span>
+                  </div>
                 )}
                 <div className={s.textSection}>
                   <h2 className={s.nameText}>{member.name}</h2>
                   <ul>
-                    <li className={s.tags}>{member.pronouns}</li>
-                    {(member.tags[language] || member.tags.de).map((tag) => (
-                      <li key={tag} className={s.tags}>
-                        {tag}
-                      </li>
-                    ))}
+                    {member.pronouns && (
+                      <li className={s.tags}>{member.pronouns}</li>
+                    )}
+                    {member.role && (
+                      <li className={s.tags}>{t(language, member.role)}</li>
+                    )}
+                    {(member.tags?.[language] || member.tags?.de || []).map(
+                      (tag) => (
+                        <li key={tag} className={s.tags}>
+                          {tag}
+                        </li>
+                      ),
+                    )}
                   </ul>
                   <p className={s.about}>
                     {member.description[language] || member.description.de}
                   </p>
-                  {gallery && (
+                  {gallery && hasWorks(member) && (
                     <button
                       type="button"
                       className={s.button}
@@ -222,7 +292,7 @@ function Staff({ language = "de", gallery = false }) {
                   )}
                 </div>
               </div>
-              {gallery && expandedId === member.id && (
+              {gallery && hasWorks(member) && expandedId === member.id && (
                 <WorkGallery
                   member={member}
                   language={language}
