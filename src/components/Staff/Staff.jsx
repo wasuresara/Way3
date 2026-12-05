@@ -10,14 +10,6 @@ const photos = {
   "Marat.jpeg": MaratPhoto,
 };
 
-const soon = {
-  de: "Demnächst",
-  en: "Coming soon",
-  uk: "Скоро",
-  ru: "Скоро",
-  pl: "Wkrótce",
-};
-
 const galleryCopy = {
   de: {
     open: "Arbeiten ansehen",
@@ -56,8 +48,16 @@ const galleryCopy = {
   },
 };
 
+function workPhotos(member) {
+  return (member.works || []).filter((work) => work && work.src);
+}
+
+function hasWorks(member) {
+  return workPhotos(member).length > 0;
+}
+
 function WorkGallery({ member, language, onClose }) {
-  const works = member.works || [];
+  const works = workPhotos(member);
   const copy = t(language, galleryCopy);
   const trackRef = useRef(null);
   const drag = useRef(null);
@@ -85,16 +85,7 @@ function WorkGallery({ member, language, onClose }) {
     if (drag.current?.id === event.pointerId) drag.current = null;
   };
 
-  if (works.length === 0) {
-    return (
-      <div className={s.gallery} onClick={(event) => event.stopPropagation()}>
-        <p className={s.soon}>{t(language, soon)}</p>
-        <button type="button" className={s.button} onClick={onClose}>
-          {copy.close}
-        </button>
-      </div>
-    );
-  }
+  if (works.length === 0) return null;
 
   return (
     <div className={s.gallery} onClick={(event) => event.stopPropagation()}>
@@ -159,10 +150,6 @@ const groupAlt = {
   ru: "Команда theWAY",
   pl: "Zespół theWAY",
 };
-
-function hasWorks(member) {
-  return (member.works || []).length > 0;
-}
 
 function Staff({ language = "de", gallery = false }) {
   const [isOpen, setIsOpen] = useState(false);
