@@ -348,6 +348,54 @@
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
+.portrait {
+  display: block;
+  flex-shrink: 0;
+}
+
+.portraitImg {
+  width: 180px;
+  height: 220px;
+  border-radius: 0;
+  object-fit: cover;
+  object-position: center top;
+  background: rgba(255, 255, 255, 0.1);
+  display: block;
+}
+
+.avatarPlaceholder {
+  width: 180px;
+  height: 220px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background:
+    linear-gradient(160deg, rgba(244, 176, 204, 0.55), rgba(156, 210, 214, 0.35)),
+    var(--panel);
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: 2.4rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.groupPhoto {
+  display: block;
+  width: 100%;
+  margin: 0 0 18px;
+}
+
+.groupPhoto img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  border-radius: 16px;
+  object-fit: cover;
+}
+
 .textSection {
   display: flex;
   flex-direction: column;
@@ -399,10 +447,16 @@
     font-size: 1.02rem;
   }
 
-  .teamMemberImage {
+  .teamMemberImage,
+  .portraitImg {
     width: 220px;
     height: 270px;
     flex-shrink: 0;
+  }
+
+  .avatarPlaceholder {
+    width: 220px;
+    height: 270px;
   }
 }
 

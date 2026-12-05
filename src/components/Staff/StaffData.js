@@ -90,3 +90,122 @@ export const staffMembers = [
     },
   },
 ];
+
+const languages = {
+  ua: {
+    de: "Ukrainisch",
+    en: "Ukrainian",
+    uk: "Українська",
+    ru: "Украинский",
+    pl: "Ukraiński",
+  },
+  ru: {
+    de: "Russisch",
+    en: "Russian",
+    uk: "Російська",
+    ru: "Русский",
+    pl: "Rosyjski",
+  },
+  en: {
+    de: "Englisch",
+    en: "English",
+    uk: "Англійська",
+    ru: "Английский",
+    pl: "Angielski",
+  },
+  de: {
+    de: "Deutsch",
+    en: "German",
+    uk: "Німецька",
+    ru: "Немецкий",
+    pl: "Niemiecki",
+  },
+};
+
+function languageTags(codes) {
+  const tags = { de: [], en: [], uk: [], ru: [], pl: [] };
+  for (const code of codes) {
+    for (const lang of Object.keys(tags)) {
+      tags[lang].push(languages[code][lang]);
+    }
+  }
+  return tags;
+}
+
+export const betaOnlyMembers = [
+  {
+    id: "lena",
+    name: "Lena",
+    works: [],
+    role: {
+      de: "Friseurin",
+      en: "Hairdresser",
+      uk: "Перукарка",
+      ru: "Парикмахер",
+      pl: "Fryzjerka",
+    },
+    tags: languageTags(["ua", "ru"]),
+    description: {
+      de: "Ich bin Lena und liebe Menschen, schönes Haar und Geschichten, die so anfangen: „Ich wollte schon lange etwas verändern.“ Wenn du noch nicht weißt, was du möchtest, finden wir es gemeinsam – und ich sage dir ehrlich, wenn etwas nicht zu dir passt. Meinen Stuhl sollst du mit schönen Haaren und einem Lächeln verlassen.",
+      en: "I'm Lena. I love people, beautiful hair, and stories that start with \"I've been wanting a change for a long time.\" If you don't know what you want yet, we'll find it together — and I'll tell you honestly if something isn't right for you. You should leave my chair with beautiful hair and a smile.",
+      uk: "Я Лена. Я люблю людей, гарне волосся й історії, що починаються словами: «Я давно хотіла щось змінити». Якщо ти ще не знаєш, чого хочеш, ми знайдемо це разом — і я чесно скажу, якщо щось тобі не пасує. З мого крісла ти маєш вийти з гарним волоссям і посмішкою.",
+      ru: "Я Лена. Я люблю людей, красивые волосы и истории, которые начинаются словами: «Я давно хотела что-то изменить». Если ты ещё не знаешь, чего хочешь, мы найдём это вместе — и я честно скажу, если что-то тебе не подходит. С моего кресла ты должна уйти с красивыми волосами и улыбкой.",
+      pl: "Jestem Lena. Kocham ludzi, piękne włosy i historie, które zaczynają się od: „Od dawna chciałam coś zmienić”. Jeśli jeszcze nie wiesz, czego chcesz, znajdziemy to razem — i szczerze powiem, gdy coś do ciebie nie pasuje. Z mojego fotela masz wyjść z pięknymi włosami i uśmiechem.",
+    },
+  },
+  {
+    id: "marie",
+    name: "Marie",
+    works: [],
+    role: {
+      de: "Nail Artist",
+      en: "Nail artist",
+      uk: "Нейл-артистка",
+      ru: "Нейл-артист",
+      pl: "Nail artistka",
+    },
+    tags: languageTags(["ru", "en", "de"]),
+    description: {
+      de: "Hallo, ich bin Marie, Nail Artist für kreative, individuelle Designs. Mein Kunststudium prägt meinen Blick: Nägel sind für mich tragbare Kunst, von der eleganten Maniküre bis zu mutigen Art-Nails, gern auch an kurzen Naturnägeln. Ob ruhig oder auffällig – das Design soll zu dir passen, und gemeinsam finden wir genau diesen Look.",
+      en: "Hi, I'm Marie, a nail artist for creative, individual designs. My art studies shape how I see nails: as wearable art, from an elegant manicure to bold art nails, often on short natural nails. Quiet or striking, the design should fit you, and together we'll find exactly the look you want.",
+      uk: "Привіт, я Марі, нейл-артистка, і мені близькі креативні, індивідуальні дизайни. Художня освіта формує мій погляд: нігті для мене — мистецтво, яке можна носити, від елегантного манікюру до сміливих art-nails, часто на коротких натуральних нігтях. Стримано чи яскраво — дизайн має пасувати тобі, і разом ми знайдемо саме той вигляд.",
+      ru: "Привет, я Мари, нейл-артист, и мне близки креативные, индивидуальные дизайны. Художественное образование формирует мой взгляд: ногти для меня — искусство, которое можно носить, от элегантного маникюра до смелых art-nails, часто на коротких натуральных ногтях. Сдержанно или ярко — дизайн должен подходить тебе, и вместе мы найдём именно тот образ.",
+      pl: "Cześć, jestem Marie, nail artistką od kreatywnych, indywidualnych zdobień. Studia artystyczne kształtują mój sposób widzenia: paznokcie to dla mnie sztuka, którą się nosi — od eleganckiego manicure po odważne art nails, chętnie na krótkich naturalnych paznokciach. Spokojnie czy wyrazisto, zdobienie ma pasować do ciebie, i razem znajdziemy dokładnie ten look.",
+    },
+  },
+  {
+    id: "lisa",
+    name: "Lisa",
+    works: [],
+    role: {
+      de: "Friseurin & Coloristin",
+      en: "Hairdresser & colorist",
+      uk: "Перукарка і колористка",
+      ru: "Парикмахер и колорист",
+      pl: "Fryzjerka i kolorystka",
+    },
+    tags: languageTags(["ua", "ru", "de"]),
+    description: {
+      de: "Ich bin Lisa, Friseurin und Coloristin aus der Ukraine, und ich mache diesen Beruf seit meinem 15. Lebensjahr mit großer Leidenschaft. Gerade in den letzten zwei Jahren habe ich mich intensiv weiterentwickelt und beherrsche alle modernen Färbetechniken sicher und präzise. Ich freue mich, dich bei uns zu begrüßen und mit einem Ergebnis zu begeistern, das genau zu dir passt.",
+      en: "I'm Lisa, a hairdresser and colorist from Ukraine, and I've done this work with real passion since I was 15. These last two years I've kept growing, and I handle every modern colour technique with confidence and precision. I'd love to welcome you here and give you a result that fits you exactly.",
+      uk: "Я Ліза, перукарка і колористка з України, і з 15 років роблю цю роботу з великою пристрастю. Особливо за останні два роки я багато вчилася і впевнено володію всіма сучасними техніками фарбування. Буду рада зустріти тебе в нас і зробити результат, який точно тобі пасує.",
+      ru: "Я Лиза, парикмахер и колорист из Украины, и с 15 лет делаю эту работу с большой страстью. Особенно за последние два года я много училась и уверенно владею всеми современными техниками окрашивания. Буду рада встретить тебя у нас и сделать результат, который точно тебе подходит.",
+      pl: "Jestem Lisa, fryzjerką i kolorystką z Ukrainy, i od 15. roku życia robię ten zawód z wielką pasją. Szczególnie przez ostatnie dwa lata mocno się rozwijałam i pewnie opanowuję wszystkie nowoczesne techniki koloryzacji. Cieszę się, że mogę cię u nas przywitać i zrobić efekt, który pasuje właśnie do ciebie.",
+    },
+  },
+  {
+    id: "anja",
+    name: "Anja",
+    works: [],
+    tags: { de: [], en: [], uk: [], ru: [], pl: [] },
+    description: {
+      de: "Mehr bald.",
+      en: "More soon.",
+      uk: "Більше незабаром.",
+      ru: "Подробности скоро.",
+      pl: "Więcej wkrótce.",
+    },
+  },
+];
+
+export const betaStaffMembers = [...staffMembers, ...betaOnlyMembers];
