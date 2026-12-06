@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { handleInquiry, resetInquiryLimits } from "./inquiry.js";
+import { handleInquiry, resetInquiryLimits } from "../api/inquiry.js";
 import { dialablePhone, renderInquiry } from "./inquiryFormat.js";
 
 const NOW = () => new Date("2026-12-07T08:00:00Z");

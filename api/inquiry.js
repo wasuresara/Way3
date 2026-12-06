@@ -1,11 +1,11 @@
 /* eslint-env node */
 import { normalizeInquiry } from "../src/components/Inquiry/inquiryCatalog.js";
-import { renderInquiry } from "./inquiryFormat.js";
-import { inquiryKeyboard } from "./keyboard.js";
-import { linkSecret, requestOrigin } from "./links.js";
-import { createNeonRepo, retentionMonths } from "./repo.js";
-import { sendTelegramHtml } from "./telegramSend.js";
-import { subscriberChatIds } from "./whitelist.js";
+import { renderInquiry } from "../server/inquiryFormat.js";
+import { inquiryKeyboard } from "../server/keyboard.js";
+import { linkSecret, requestOrigin } from "../server/links.js";
+import { createNeonRepo, retentionMonths } from "../server/repo.js";
+import { sendTelegramHtml } from "../server/telegramSend.js";
+import { subscriberChatIds } from "../server/whitelist.js";
 
 export const maxDuration = 15;
 

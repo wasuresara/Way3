@@ -1,8 +1,8 @@
 /* eslint-env node */
-import { historyText } from "./historyText.js";
-import { createNeonRepo } from "./repo.js";
-import { handleCallback } from "./telegramActions.js";
-import { sendTelegramText } from "./telegramSend.js";
+import { historyText } from "../server/historyText.js";
+import { createNeonRepo } from "../server/repo.js";
+import { handleCallback } from "../server/telegramActions.js";
+import { sendTelegramText } from "../server/telegramSend.js";
 import {
   addUser,
   listText,
@@ -11,7 +11,7 @@ import {
   removeUser,
   subscribe,
   unsubscribe,
-} from "./whitelist.js";
+} from "../server/whitelist.js";
 
 export const maxDuration = 15;
 

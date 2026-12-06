@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { handleWebhook } from "./telegram-webhook.js";
+import { handleWebhook } from "../api/telegram-webhook.js";
 import { emptyWhitelist } from "./whitelist.js";
 
 const ENV = {

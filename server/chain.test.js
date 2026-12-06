@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GENESIS, sealEvent, verifyEvents } from "./chain.js";
 import { signGo, validGoSignature, whatsAppDigits } from "./links.js";
-import { handleGo } from "./go.js";
+import { handleGo } from "../api/go.js";
 
 test("the event log detects a changed payload", () => {
   const first = sealEvent(GENESIS, 1, {

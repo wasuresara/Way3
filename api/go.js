@@ -1,6 +1,10 @@
 /* eslint-env node */
-import { contactTarget, linkSecret, validGoSignature } from "./links.js";
-import { createNeonRepo } from "./repo.js";
+import {
+  contactTarget,
+  linkSecret,
+  validGoSignature,
+} from "../server/links.js";
+import { createNeonRepo } from "../server/repo.js";
 
 export const maxDuration = 15;
 
