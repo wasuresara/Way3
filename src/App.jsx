@@ -8,6 +8,7 @@ import About2 from "./components/About2/About2";
 import Links from "./components/Links/Links";
 import Footer from "./components/Footer/Footer";
 import LinksModal from "./components/LinksModal/LinksModal";
+import InquiryForm from "./components/Inquiry/InquiryForm";
 import Staff from "./components/Staff/Staff";
 import Prices from "./components/Prices/Prices";
 import Karriere from "./components/Karriere/Karriere";
@@ -335,7 +336,11 @@ function App({ language: routeLanguage = "de", beta = false }) {
         {!beta && <section className="SpaceSection"></section>}
         <About2 language={language} />
         <Links language={language} scrollToSection={scrollToSection} />
-        <LinksModal language={language} />
+        {beta ? (
+          <InquiryForm language={language} />
+        ) : (
+          <LinksModal language={language} />
+        )}
         <Toaster position="bottom-center" reverseOrder={false} />
         <section className="SpaceSection"></section>
         <Karriere language={language} />
