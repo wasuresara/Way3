@@ -2,12 +2,26 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { resolve } from "path";
-import { GET, OPTIONS, POST } from "./api/chat.js";
+import { GET, OPTIONS as chatOptions, POST as chatPost } from "./api/chat.js";
+import {
+  OPTIONS as inquiryOptions,
+  POST as inquiryPost,
+} from "./api/inquiry.js";
+import { GET as goGet } from "./api/go.js";
+import { POST as webhookPost } from "./api/telegram-webhook.js";
+
+const apiRoutes = {
+  "/api/chat": { GET, OPTIONS: chatOptions, POST: chatPost },
+  "/api/inquiry": { OPTIONS: inquiryOptions, POST: inquiryPost },
+  "/api/telegram-webhook": { POST: webhookPost },
+  "/api/go": { GET: goGet },
+};
 
 function chatApi() {
   const handle = async (req, res, next) => {
     const path = req.url?.split("?")[0];
-    if (path !== "/api/chat") {
+    const route = apiRoutes[path];
+    if (!route) {
       next();
       return;
     }
@@ -24,12 +38,20 @@ function chatApi() {
         body: req.method === "GET" || req.method === "HEAD" ? undefined : body,
       },
     );
-    const response =
+    const handler =
       req.method === "GET"
-        ? GET(request)
+        ? route.GET
         : req.method === "OPTIONS"
-          ? OPTIONS(request)
-          : await POST(request);
+          ? route.OPTIONS
+          : req.method === "POST"
+            ? route.POST
+            : null;
+    const response = handler
+      ? await handler(request)
+      : new Response(JSON.stringify({ ok: false }), {
+          status: 405,
+          headers: { "Content-Type": "application/json" },
+        });
     res.statusCode = response.status;
     response.headers.forEach((value, key) => res.setHeader(key, value));
     if (!response.body) {

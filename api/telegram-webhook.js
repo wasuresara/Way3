@@ -1,0 +1,237 @@
+/* eslint-env node */
+import { historyText } from "./historyText.js";
+import { createNeonRepo } from "./repo.js";
+import { handleCallback } from "./telegramActions.js";
+import { sendTelegramText } from "./telegramSend.js";
+import {
+  addUser,
+  listText,
+  normalizeUsername,
+  parseCommand,
+  removeUser,
+  subscribe,
+  unsubscribe,
+} from "./whitelist.js";
+
+export const maxDuration = 15;
+
+const MAX_BODY = 32000;
+
+const COPY = {
+  welcome: "Du erhältst ab jetzt die Anfragen von theWAY.",
+  closed:
+    "Der Zugang ist geschlossen. Nur freigeschaltete Personen erhalten Anfragen.",
+  closedName:
+    "Der Zugang ist geschlossen. Für eine Freischaltung braucht dieses Konto einen öffentlichen @username.",
+  notReady:
+    "Der Bot ist gerade nicht erreichbar. Bitte später noch einmal /start senden.",
+  adminStart: "Dieser Chat ist der Admin und erhält jede Anfrage.",
+  adminStop: "Dieser Chat ist der Admin und erhält weiter jede Anfrage.",
+  stopped: "Du erhältst keine Anfragen mehr. Mit /start geht es wieder an.",
+  already: "Du erhältst gerade keine Anfragen. Mit /start geht es wieder an.",
+  store:
+    "Die Liste ist noch nicht verbunden. Im Projekt fehlt DATABASE_URL (Neon Postgres).",
+  addUsage: "So geht's: /add @username",
+  removeUsage: "So geht's: /remove @username",
+  retry: "Das hat nicht geklappt. Bitte noch einmal versuchen.",
+};
+
+function json(body, status) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+function isAdmin(chatId, env) {
+  const admin = String(env.TELEGRAM_CHAT_ID || "").trim();
+  return Boolean(admin) && String(chatId) === admin;
+}
+
+function defaultStore(env) {
+  return createNeonRepo(env);
+}
+
+async function replyTo(fetchImpl, env, chatId, text) {
+  const token = String(env.TELEGRAM_BOT_TOKEN || "").trim();
+  if (!token || !text) return;
+  await sendTelegramText(fetchImpl, token, chatId, text);
+}
+
+function addedText(name) {
+  return `@${name} ist freigeschaltet. Die Person schickt /start an @theway_berlin_bot.`;
+}
+
+export async function handleWebhook(request, deps = {}) {
+  const env = deps.env || process.env;
+  const fetchImpl = deps.fetch || fetch;
+  const store = deps.store || defaultStore(env);
+  const repo = deps.repo || store;
+  const secret = String(env.TELEGRAM_WEBHOOK_SECRET || "").trim();
+  const header = request.headers.get("x-telegram-bot-api-secret-token") || "";
+  if (!secret || header !== secret) return json({ ok: false }, 401);
+
+  let raw = "";
+  try {
+    raw = await request.text();
+  } catch {
+    return json({ ok: true }, 200);
+  }
+  if (raw.length > MAX_BODY) return json({ ok: false }, 413);
+
+  let update;
+  try {
+    update = JSON.parse(raw);
+  } catch {
+    return json({ ok: true }, 200);
+  }
+
+  if (update?.callback_query) {
+    await handleCallback(update.callback_query, {
+      env,
+      fetchImpl,
+      repo,
+      request,
+    });
+    return json({ ok: true }, 200);
+  }
+
+  const message = update?.message;
+  if (!message || message.chat?.type !== "private")
+    return json({ ok: true }, 200);
+
+  const command = parseCommand(message.text || "");
+  if (!command) return json({ ok: true }, 200);
+
+  const chatId = message.chat.id;
+  const username = message.from?.username || "";
+  const say = (text) => replyTo(fetchImpl, env, chatId, text);
+
+  if (
+    command.name === "add" ||
+    command.name === "remove" ||
+    command.name === "list"
+  ) {
+    if (!isAdmin(chatId, env)) return json({ ok: true }, 200);
+    try {
+      if (command.name === "list") {
+        const data = await store.read();
+        await say(data ? listText(data) : COPY.store);
+        return json({ ok: true }, 200);
+      }
+      let status = "invalid";
+      let name = "";
+      const updated = await store.update((data) => {
+        const result =
+          command.name === "add"
+            ? addUser(data, command.arg)
+            : removeUser(data, command.arg);
+        status = result.status;
+        name = result.name || "";
+        return result.data;
+      });
+      if (updated == null) {
+        await say(COPY.store);
+        return json({ ok: true }, 200);
+      }
+      if (command.name === "add") {
+        if (status === "added") await say(addedText(name));
+        else if (status === "exists")
+          await say(`@${name} steht schon auf der Liste.`);
+        else await say(COPY.addUsage);
+      } else if (status === "removed") {
+        await say(`@${name} ist entfernt und bekommt keine Anfragen mehr.`);
+      } else if (status === "missing") {
+        await say(`@${name} steht nicht auf der Liste.`);
+      } else await say(COPY.removeUsage);
+    } catch {
+      await say(COPY.retry);
+    }
+    return json({ ok: true }, 200);
+  }
+
+  if (command.name === "history" || command.name === "verify") {
+    const staff =
+      isAdmin(chatId, env) ||
+      (repo.allowedChat ? await repo.allowedChat(chatId) : false);
+    if (!staff) return json({ ok: true }, 200);
+    if (!repo.configured && !deps.repo) {
+      await say(COPY.store);
+      return json({ ok: true }, 200);
+    }
+    try {
+      if (command.name === "verify") {
+        if (!isAdmin(chatId, env)) return json({ ok: true }, 200);
+        const result = await repo.verify();
+        await say(
+          result.ok
+            ? `Kette in Ordnung, ${result.count} Ereignisse.`
+            : `Kette unterbrochen bei seq ${result.brokenSeq}.`,
+        );
+      } else if (!/^[a-f0-9]{8}$/.test(command.arg)) {
+        await say("So geht's: /history <id>");
+      } else {
+        const events = await repo.history(command.arg);
+        await say(historyText(command.arg, events));
+      }
+    } catch {
+      await say(COPY.retry);
+    }
+    return json({ ok: true }, 200);
+  }
+
+  if (command.name === "start") {
+    if (isAdmin(chatId, env)) {
+      await say(COPY.adminStart);
+      return json({ ok: true }, 200);
+    }
+    if (!normalizeUsername(username)) {
+      await say(COPY.closedName);
+      return json({ ok: true }, 200);
+    }
+    try {
+      let status = "closed";
+      const updated = await store.update((data) => {
+        const result = subscribe(data, username, chatId);
+        status = result.status;
+        return result.data;
+      });
+      if (updated == null) await say(COPY.notReady);
+      else if (status === "subscribed") await say(COPY.welcome);
+      else await say(COPY.closed);
+    } catch {
+      await say(COPY.notReady);
+    }
+    return json({ ok: true }, 200);
+  }
+
+  if (command.name === "stop") {
+    if (isAdmin(chatId, env)) {
+      await say(COPY.adminStop);
+      return json({ ok: true }, 200);
+    }
+    if (!normalizeUsername(username)) return json({ ok: true }, 200);
+    try {
+      let status = "closed";
+      const updated = await store.update((data) => {
+        const result = unsubscribe(data, username);
+        status = result.status;
+        return result.data;
+      });
+      if (updated == null || status === "closed")
+        return json({ ok: true }, 200);
+      await say(status === "stopped" ? COPY.stopped : COPY.already);
+    } catch {
+      return json({ ok: true }, 200);
+    }
+  }
+
+  return json({ ok: true }, 200);
+}
+
+export function POST(request) {
+  return handleWebhook(request);
+}
