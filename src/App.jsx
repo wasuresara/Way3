@@ -326,7 +326,11 @@ function App({ language: routeLanguage = "de", beta = false }) {
 
       <div className="Wrapper">
         <About language={language} />
-        <Links language={language} scrollToSection={scrollToSection} />
+        <Links
+          language={language}
+          scrollToSection={scrollToSection}
+          beta={beta}
+        />
         <Highlights language={language} />
         {beta && <Staff language={language} gallery />}
         {beta && <section className="SpaceSection"></section>}
@@ -335,7 +339,11 @@ function App({ language: routeLanguage = "de", beta = false }) {
         {!beta && <Staff language={language} />}
         {!beta && <section className="SpaceSection"></section>}
         <About2 language={language} />
-        <Links language={language} scrollToSection={scrollToSection} />
+        <Links
+          language={language}
+          scrollToSection={scrollToSection}
+          beta={beta}
+        />
         {beta ? (
           <InquiryForm language={language} />
         ) : (

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import "./index.css";
 import App from "./App.jsx";
+import ThankYou from "./components/ThankYou/ThankYou.jsx";
 import { Analytics } from "@vercel/analytics/react";
 
 export function LanguageRouter() {
@@ -19,6 +20,11 @@ export function LanguageRouter() {
         <Route path="/ru/beta" element={<App language="ru" beta />} />
         <Route path="/pl" element={<App language="pl" />} />
         <Route path="/pl/beta" element={<App language="pl" beta />} />
+        <Route path="/thankyou" element={<ThankYou language="de" />} />
+        <Route path="/en/thankyou" element={<ThankYou language="en" />} />
+        <Route path="/uk/thankyou" element={<ThankYou language="uk" />} />
+        <Route path="/ru/thankyou" element={<ThankYou language="ru" />} />
+        <Route path="/pl/thankyou" element={<ThankYou language="pl" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

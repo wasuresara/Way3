@@ -78,29 +78,9 @@ function chatApi() {
   };
 }
 
-function thankYouPage() {
-  const rewrite = (req, _res, next) => {
-    const path = req.url?.split("?")[0];
-    if (path === "/thankyou" || path === "/thankyou/") {
-      req.url = "/thankyou.html";
-    }
-    next();
-  };
-
-  return {
-    name: "thankyou-page",
-    configureServer(server) {
-      server.middlewares.use(rewrite);
-    },
-    configurePreviewServer(server) {
-      server.middlewares.use(rewrite);
-    },
-  };
-}
-
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [chatApi(), thankYouPage(), react()],
+  plugins: [chatApi(), react()],
   base: "/",
   build: {
     assetsInlineLimit: 0, // Disable inlining assets

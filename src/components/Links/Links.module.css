@@ -102,6 +102,45 @@
   );
 }
 
+.lgb .glint {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 46%;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.15) 28%,
+    rgba(255, 255, 255, 0.95) 46%,
+    rgba(236, 220, 248, 0.7) 54%,
+    rgba(255, 255, 255, 0.15) 72%,
+    transparent 100%
+  );
+  transform: translateX(-180%) skewX(-20deg);
+  animation: linksInquiryGlint 4.8s ease-in-out infinite;
+}
+
+@keyframes linksInquiryGlint {
+  0%,
+  68% {
+    transform: translateX(-180%) skewX(-20deg);
+  }
+  86%,
+  100% {
+    transform: translateX(380%) skewX(-20deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lgb .glint {
+    animation: none;
+    visibility: hidden;
+  }
+}
+
 @media (prefers-color-scheme: dark) {
   .lgb {
     background-color: lightgray;
