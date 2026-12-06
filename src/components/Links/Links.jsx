@@ -17,7 +17,15 @@ const links = [
   },
 ];
 
-function Links({ language, scrollToSection }) {
+function Links({ language, scrollToSection, beta = false }) {
+  const inquiryLabel = t(language, {
+    de: "Anfrage stellen",
+    en: "Make a request",
+    uk: "Залишити запит",
+    ru: "Оставить заявку",
+    pl: "Zostaw zapytanie",
+  });
+
   return (
     <div className={s.linksWrapper}>
       <a
@@ -28,13 +36,8 @@ function Links({ language, scrollToSection }) {
           scrollToSection("linksModal");
         }}
       >
-        {t(language, {
-          de: "Anfrage stellen",
-          en: "Make a request",
-          uk: "Залишити запит",
-          ru: "Оставить заявку",
-          pl: "Zostaw zapytanie",
-        })}
+        {beta && <span className={s.glint} aria-hidden="true" />}
+        {beta ? <span>{inquiryLabel}</span> : inquiryLabel}
       </a>
       {links.map((link) => (
         <a
