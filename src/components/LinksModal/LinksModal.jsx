@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import s from "./LinksModal.module.css";
 import { toast } from "react-hot-toast";
 import { priceSections } from "../Prices/pricesData";
 import { pick, t } from "../../i18n";
+import { thankYouPath } from "../../thankYouPath";
 
 const WEB3FORMS_KEY = "41ed0238-761d-448a-bc1f-219407011160";
 
@@ -88,6 +90,7 @@ function errorToast(message) {
 }
 
 function LinksModal({ language = "de" }) {
+  const navigate = useNavigate();
   const [sending, setSending] = useState(false);
   const text = t(language, copy);
   const services = priceSections.flatMap((section) =>
@@ -131,7 +134,7 @@ function LinksModal({ language = "de" }) {
       const data = await res.json();
       if (data.success) {
         navigator.vibrate?.(100);
-        window.location.assign("/thankyou");
+        navigate(thankYouPath(language));
         return;
       }
       errorToast(text.sendError);

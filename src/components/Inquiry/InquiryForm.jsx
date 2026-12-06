@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { t } from "../../i18n";
-import { SALON } from "../../salonFacts";
+import { thankYouPath } from "../../thankYouPath";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import formStyles from "../LinksModal/LinksModal.module.css";
 import copy from "./inquiryCopy";
@@ -41,6 +42,58 @@ const ERROR_KEY = {
   bad_request: "sendError",
 };
 
+function revealChip(button) {
+  const slot = button.closest("[data-slot]");
+  const scroller = button.closest("[data-strip]");
+  if (!slot || !scroller) return;
+  const slotBox = slot.getBoundingClientRect();
+  const view = scroller.getBoundingClientRect();
+  if (slotBox.width > view.width + 1) {
+    if (Math.abs(slotBox.left - view.left) > 1) {
+      scroller.scrollLeft -= view.left - slotBox.left;
+    }
+    return;
+  }
+  if (slotBox.left < view.left - 1) {
+    scroller.scrollLeft -= view.left - slotBox.left;
+  } else if (slotBox.right > view.right + 1) {
+    scroller.scrollLeft += slotBox.right - view.right;
+  }
+}
+
+function ChipButton({ pressed, children, ariaLabel, onClick }) {
+  return (
+    <div className={s.slot} data-slot="">
+      <button
+        type="button"
+        className={`${formStyles.buttonMain} ${s.chip}${pressed ? ` ${s.pressed}` : ""}`}
+        aria-pressed={pressed}
+        aria-label={ariaLabel}
+        onClick={(event) => {
+          onClick();
+          revealChip(event.currentTarget);
+        }}
+      >
+        <span>{children}</span>
+      </button>
+    </div>
+  );
+}
+
+function SubmitButton({ className, sending, label, form }) {
+  return (
+    <button
+      className={`${formStyles.buttonMain} ${s.submit} ${className}`}
+      type="submit"
+      form={form}
+      disabled={sending}
+    >
+      <span className={s.glint} aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
 function errorToast(message) {
   const dark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
   toast.error(message, {
@@ -59,6 +112,7 @@ function errorToast(message) {
 }
 
 function InquiryForm({ language = "de" }) {
+  const navigate = useNavigate();
   const text = t(language, copy);
   const isMobile = useMediaQuery("(max-width: 767px)");
   const rootRef = useRef(null);
@@ -177,7 +231,7 @@ function InquiryForm({ language = "de" }) {
     try {
       await submitInquiry(payload);
       navigator.vibrate?.(100);
-      window.location.assign("/thankyou");
+      navigate(thankYouPath(language));
     } catch (error) {
       errorToast(text[ERROR_KEY[error.code] || "sendError"]);
       setSending(false);
@@ -198,51 +252,36 @@ function InquiryForm({ language = "de" }) {
         noValidate
       >
         <h2>{text.title}</h2>
-        <p className={s.intro}>
-          {text.intro}{" "}
-          <a href={SALON.treatwell} target="_blank" rel="noopener noreferrer">
-            {text.book}
-          </a>
-        </p>
+        <p className={s.intro}>{text.intro}</p>
 
         <fieldset className={s.group}>
           <legend className={formStyles.label1}>{text.category}</legend>
-          <div className={s.strip}>
-            {categories().map((item) => {
-              const on = category === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={`${formStyles.buttonMain} ${s.chip} ${on ? s.pressed : ""}`}
-                  aria-pressed={on}
-                  onClick={() => setCategory(item.key)}
-                >
-                  <span>{t(language, item.title)}</span>
-                </button>
-              );
-            })}
+          <div className={s.strip} data-strip="">
+            {categories().map((item) => (
+              <ChipButton
+                key={item.key}
+                pressed={category === item.key}
+                onClick={() => setCategory(item.key)}
+              >
+                {t(language, item.title)}
+              </ChipButton>
+            ))}
           </div>
         </fieldset>
 
         {needsLength && (
           <fieldset className={s.group}>
             <legend className={formStyles.label1}>{text.length}</legend>
-            <div className={s.strip}>
-              {HAIR_LENGTHS.map((item) => {
-                const on = lengthId === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`${formStyles.buttonMain} ${s.chip} ${on ? s.pressed : ""}`}
-                    aria-pressed={on}
-                    onClick={() => chooseLength(item.id)}
-                  >
-                    <span>{t(language, item.label)}</span>
-                  </button>
-                );
-              })}
+            <div className={s.strip} data-strip="">
+              {HAIR_LENGTHS.map((item) => (
+                <ChipButton
+                  key={item.id}
+                  pressed={lengthId === item.id}
+                  onClick={() => chooseLength(item.id)}
+                >
+                  {t(language, item.label)}
+                </ChipButton>
+              ))}
             </div>
             <p className={s.hint}>{text.lengthHint}</p>
             {!lengthId && <p className={s.hint}>{text.lengthFirst}</p>}
@@ -351,27 +390,20 @@ function InquiryForm({ language = "de" }) {
 
         <fieldset className={s.group}>
           <legend className={formStyles.label1}>{text.contactLanguage}</legend>
-          <div className={s.strip}>
-            {CONTACT_LANGUAGES.map((item) => {
-              const on = contactLanguage === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`${formStyles.buttonMain} ${s.chip} ${on ? s.pressed : ""}`}
-                  aria-pressed={on}
-                  aria-label={item.name}
-                  onClick={() => {
-                    contactTouched.current = true;
-                    setContactLanguage(item.id);
-                  }}
-                >
-                  <span>
-                    {item.flag} {item.label}
-                  </span>
-                </button>
-              );
-            })}
+          <div className={s.strip} data-strip="">
+            {CONTACT_LANGUAGES.map((item) => (
+              <ChipButton
+                key={item.id}
+                pressed={contactLanguage === item.id}
+                ariaLabel={item.name}
+                onClick={() => {
+                  contactTouched.current = true;
+                  setContactLanguage(item.id);
+                }}
+              >
+                {item.flag} {item.label}
+              </ChipButton>
+            ))}
           </div>
           <p className={s.hint}>{text.contactHint}</p>
         </fieldset>
@@ -429,13 +461,11 @@ function InquiryForm({ language = "de" }) {
           </label>
         </div>
 
-        <button
-          className={`${formStyles.buttonMain} ${s.submit} ${s.submitInForm}`}
-          type="submit"
-          disabled={sending}
-        >
-          <span>{text.submit}</span>
-        </button>
+        <SubmitButton
+          className={s.submitInForm}
+          sending={sending}
+          label={text.submit}
+        />
       </form>
 
       <aside
@@ -447,14 +477,12 @@ function InquiryForm({ language = "de" }) {
         {quote.open > 0 && <p className={s.dockNote}>{text.estimateOpen}</p>}
         {quote.pending > 0 && <p className={s.dockNote}>{text.lengthFirst}</p>}
         <p className={s.dockNote}>{text.wish}</p>
-        <button
-          className={`${formStyles.buttonMain} ${s.submit} ${s.submitInDock}`}
-          type="submit"
+        <SubmitButton
+          className={s.submitInDock}
+          sending={sending}
+          label={text.submit}
           form="betaInquiry"
-          disabled={sending}
-        >
-          <span>{text.submit}</span>
-        </button>
+        />
       </aside>
     </div>
   );

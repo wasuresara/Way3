@@ -60,43 +60,36 @@ function WorkGallery({ member, language, onClose }) {
   const works = workPhotos(member);
   const copy = t(language, galleryCopy);
   const trackRef = useRef(null);
-  const drag = useRef(null);
 
   const onPointerDown = (event) => {
-    if (event.pointerType === "touch") return;
+    // Touch stays on the browser's scrolling path. A pointermove listener
+    // here would be non-passive and make the swipe stutter.
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
     const track = trackRef.current;
     if (!track) return;
-    drag.current = {
-      id: event.pointerId,
-      x: event.clientX,
-      left: track.scrollLeft,
-    };
     track.setPointerCapture(event.pointerId);
-  };
-
-  const onPointerMove = (event) => {
-    if (!drag.current || drag.current.id !== event.pointerId) return;
-    const track = trackRef.current;
-    if (!track) return;
-    track.scrollLeft = drag.current.left - (event.clientX - drag.current.x);
-  };
-
-  const onPointerUp = (event) => {
-    if (drag.current?.id === event.pointerId) drag.current = null;
+    const originX = event.clientX;
+    const originLeft = track.scrollLeft;
+    const move = (ev) => {
+      if (ev.pointerId !== event.pointerId) return;
+      track.scrollLeft = originLeft - (ev.clientX - originX);
+    };
+    const end = (ev) => {
+      if (ev.pointerId !== event.pointerId) return;
+      track.removeEventListener("pointermove", move);
+      track.removeEventListener("pointerup", end);
+      track.removeEventListener("pointercancel", end);
+    };
+    track.addEventListener("pointermove", move);
+    track.addEventListener("pointerup", end);
+    track.addEventListener("pointercancel", end);
   };
 
   if (works.length === 0) return null;
 
   return (
     <div className={s.gallery} onClick={(event) => event.stopPropagation()}>
-      <div
-        className={s.track}
-        ref={trackRef}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-      >
+      <div className={s.track} ref={trackRef} onPointerDown={onPointerDown}>
         {works.map((work, slide) => (
           <div className={s.slide} key={`${member.id}-${slide}`}>
             {work.src ? (
@@ -214,7 +207,9 @@ function Staff({ language = "de", gallery = false }) {
           {people.map((member) => (
             <div
               key={member.id}
-              className={s.personBox}
+              className={`${s.personBox}${
+                gallery && expandedId === member.id ? ` ${s.galleryOpen}` : ""
+              }`}
               onClick={
                 gallery && hasWorks(member)
                   ? () =>

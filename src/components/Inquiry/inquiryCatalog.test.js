@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SALON } from "../../salonFacts.js";
+import copy from "./inquiryCopy.js";
 import {
   defaultContactLanguage,
   isSunday,
@@ -12,6 +13,11 @@ import {
 } from "./inquiryCatalog.js";
 
 const MONDAY_MORNING = new Date("2026-12-07T08:00:00Z");
+
+test("the inquiry form does not mention Treatwell", () => {
+  const blob = JSON.stringify(copy);
+  assert.equal(/treatwell/i.test(blob), false);
+});
 
 test("contact language is DE, EN, UK or RU, and Polish preselects German", () => {
   assert.equal(defaultContactLanguage("pl"), "de");

@@ -118,7 +118,7 @@ export function renderInquiry(record, receivedAt = new Date()) {
     `Kategorie: ${(record.categories || []).join(", ")}`,
     "",
     `Wunschtermin: ${when}`,
-    "Wunsch, keine verbindliche Buchung. Treatwell bleibt der Kalender.",
+    "Wunsch, keine verbindliche Buchung.",
     "",
     statusText,
     `Eingang: ${stamp}`,
@@ -144,7 +144,7 @@ export function renderInquiry(record, receivedAt = new Date()) {
     `<b>Kategorie:</b> ${esc((record.categories || []).join(", "))}`,
     "",
     `<b>Wunschtermin:</b> ${esc(when)}`,
-    "<i>Wunsch, keine verbindliche Buchung. Treatwell bleibt der Kalender.</i>",
+    "<i>Wunsch, keine verbindliche Buchung.</i>",
     "",
     statusText
       ? statusText

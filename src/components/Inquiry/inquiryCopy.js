@@ -2,8 +2,7 @@ const copy = {
   de: {
     title: "Anfrage",
     intro:
-      "Das ist ein Wunschtermin, keine feste Buchung. Den Kalender führt Treatwell.",
-    book: "Bei Treatwell buchen",
+      "Das ist ein Wunschtermin, keine feste Buchung. Wir bestätigen den Termin persönlich.",
     category: "Art",
     service: "Leistung",
     multi: "Mehrere Leistungen gehen, zum Beispiel Schnitt und Farbe.",
@@ -45,8 +44,7 @@ const copy = {
   en: {
     title: "Request",
     intro:
-      "This is a time you would like, not a confirmed booking. Treatwell keeps the calendar.",
-    book: "Book on Treatwell",
+      "This is a time you would like, not a confirmed booking. We confirm the appointment ourselves.",
     category: "Type",
     service: "Service",
     multi: "You can choose more than one, for example a cut and colour.",
@@ -87,8 +85,8 @@ const copy = {
   },
   uk: {
     title: "Запит",
-    intro: "Це бажаний час, а не підтверджений запис. Календар веде Treatwell.",
-    book: "Записатися на Treatwell",
+    intro:
+      "Це бажаний час, а не підтверджений запис. Ми підтвердимо візит особисто.",
     category: "Вид",
     service: "Послуга",
     multi: "Можна обрати кілька послуг, наприклад стрижку й фарбування.",
@@ -128,8 +126,7 @@ const copy = {
   ru: {
     title: "Заявка",
     intro:
-      "Это желаемое время, а не подтверждённая запись. Календарь ведёт Treatwell.",
-    book: "Записаться на Treatwell",
+      "Это желаемое время, а не подтверждённая запись. Мы подтвердим визит лично.",
     category: "Вид",
     service: "Услуга",
     multi: "Можно выбрать несколько услуг, например стрижку и окрашивание.",
@@ -170,8 +167,7 @@ const copy = {
   pl: {
     title: "Zapytanie",
     intro:
-      "To propozycja terminu, a nie potwierdzona rezerwacja. Kalendarz prowadzi Treatwell.",
-    book: "Umów się w Treatwell",
+      "To propozycja terminu, a nie potwierdzona rezerwacja. Termin potwierdzimy osobiście.",
     category: "Rodzaj",
     service: "Usługa",
     multi: "Można wybrać kilka usług, na przykład strzyżenie i kolor.",

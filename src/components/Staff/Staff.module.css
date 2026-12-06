@@ -115,6 +115,10 @@
   overflow: hidden;
 }
 
+.galleryOpen {
+  overflow: visible;
+}
+
 .cardBody {
   display: flex;
   flex-direction: column;
@@ -198,11 +202,28 @@
 .track {
   display: flex;
   gap: 12px;
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: auto;
+  overflow-anchor: none;
   cursor: grab;
   scrollbar-width: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .track {
+    scroll-snap-type: x proximity;
+    cursor: auto;
+  }
 }
 
 .track:active {
@@ -216,7 +237,9 @@
 .slide {
   flex: 0 0 78%;
   scroll-snap-align: start;
+  scroll-snap-stop: normal;
   min-height: 220px;
+  touch-action: pan-x pan-y;
 }
 
 .slide img,
@@ -225,6 +248,12 @@
   height: 240px;
   object-fit: cover;
   display: block;
+}
+
+.slide img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .placeholder {

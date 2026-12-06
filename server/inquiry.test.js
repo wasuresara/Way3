@@ -67,6 +67,8 @@ test("dialable phones become a tel link, and the message stays readable", () => 
   assert.match(rendered.text, /Kategorie: Haarschnitt & Styling/);
   assert.match(rendered.text, /Haarlänge: Lang/);
   assert.match(rendered.text, /Wunschtermin:/);
+  assert.doesNotMatch(rendered.text, /Treatwell/i);
+  assert.doesNotMatch(rendered.html, /Treatwell/i);
   assert.match(rendered.text, /11:00 Uhr/);
   assert.match(rendered.text, /Schätzung: ab 63 €/);
   assert.match(rendered.text, /Europe\/Berlin/);
