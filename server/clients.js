@@ -40,7 +40,7 @@ export function nameKey(value) {
     .replace(/ü/g, "ue")
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
-    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -86,55 +86,75 @@ function sameStrongName(client, incoming) {
   );
 }
 
+export function aliasKeys(client, kind) {
+  const keys = new Set();
+  if (kind === "phone" && client?.phoneKey) keys.add(client.phoneKey);
+  if (kind === "email" && client?.emailKey) keys.add(client.emailKey);
+  if (kind === "name" && client?.nameKey) keys.add(client.nameKey);
+  for (const alias of client?.aliases || []) {
+    if (alias?.kind === kind && alias.key) keys.add(alias.key);
+  }
+  return keys;
+}
+
+function exactPhone(client, phoneKey) {
+  return Boolean(phoneKey) && aliasKeys(client, "phone").has(phoneKey);
+}
+
+function suffixPhone(client, phoneKey) {
+  if (!phoneKey) return false;
+  for (const key of aliasKeys(client, "phone")) {
+    if (phoneSupports(key, phoneKey)) return true;
+  }
+  return false;
+}
+
+// A phone match or an email match joins the client even when the name
+// differs. If the phone points at one client and the email at another,
+// the phone wins and the two clients stay separate.
 export function matchClient(candidates, incoming) {
   const pool = (candidates || []).filter(
     (client) => client && !client.deletedAt,
   );
 
+  let phoneClient = null;
   if (incoming.phoneKey) {
-    const hits = pool
-      .filter(
-        (client) => client.phoneKey && client.phoneKey === incoming.phoneKey,
-      )
-      .sort(byAge);
-    if (hits.length) return { client: hits[0], via: "phone" };
-  }
-
-  if (incoming.emailKey) {
-    const hits = pool
-      .filter(
-        (client) =>
-          client.emailKey &&
-          client.emailKey === incoming.emailKey &&
-          !phonesConflict(client, incoming),
-      )
-      .sort(byAge);
-    if (hits.length === 1) return { client: hits[0], via: "email" };
-    if (hits.length > 1) {
-      const named = hits.filter((client) => sameStrongName(client, incoming));
-      if (named.length === 1) return { client: named[0], via: "name-email" };
-      return null;
+    const exact = pool.filter((client) => exactPhone(client, incoming.phoneKey));
+    exact.sort(byAge);
+    if (exact.length) phoneClient = exact[0];
+    else {
+      const suffix = pool.filter((client) =>
+        suffixPhone(client, incoming.phoneKey),
+      );
+      if (suffix.length === 1) phoneClient = suffix[0];
     }
   }
 
-  if (strongName(incoming.nameKey)) {
-    const hits = pool.filter((client) => {
-      if (!sameStrongName(client, incoming)) return false;
-      if (
-        incoming.phoneKey &&
-        phoneSupports(client.phoneKey, incoming.phoneKey)
-      ) {
-        return true;
-      }
-      return Boolean(
-        incoming.emailKey &&
-          client.emailKey === incoming.emailKey &&
-          !phonesConflict(client, incoming),
-      );
-    });
-    if (hits.length === 1) return { client: hits[0], via: "name-contact" };
+  const emailHits = incoming.emailKey
+    ? pool
+        .filter((client) => aliasKeys(client, "email").has(incoming.emailKey))
+        .sort(byAge)
+    : [];
+  let emailClient = null;
+  let emailVia = "email";
+  if (emailHits.length === 1) emailClient = emailHits[0];
+  else if (emailHits.length > 1) {
+    const named = emailHits.filter((client) => sameStrongName(client, incoming));
+    if (named.length === 1) {
+      emailClient = named[0];
+      emailVia = "name-email";
+    }
   }
 
+  if (phoneClient && emailClient && phoneClient.id !== emailClient.id) {
+    return {
+      client: phoneClient,
+      via: "phone",
+      flag: { code: "phone_over_email", otherClientId: emailClient.id },
+    };
+  }
+  if (phoneClient) return { client: phoneClient, via: "phone" };
+  if (emailClient) return { client: emailClient, via: emailVia };
   return null;
 }
 
@@ -156,6 +176,120 @@ export function preferPhoneKey(current, incoming) {
     return incoming;
   }
   return current;
+}
+
+export function aliasRowsFromRecord(record, seenAt) {
+  const keys = contactKeys(record);
+  const at = seenAt || "";
+  const rows = [];
+  if (keys.nameKey && keys.name) {
+    rows.push({ kind: "name", key: keys.nameKey, value: keys.name, seenAt: at });
+  }
+  if (keys.phoneKey && keys.phone) {
+    rows.push({
+      kind: "phone",
+      key: keys.phoneKey,
+      value: keys.phone,
+      seenAt: at,
+    });
+  }
+  if (keys.emailKey && keys.email) {
+    rows.push({
+      kind: "email",
+      key: keys.emailKey,
+      value: keys.email,
+      seenAt: at,
+    });
+  }
+  return rows;
+}
+
+function earlier(left, right) {
+  if (!left) return right || "";
+  if (!right) return left;
+  return left < right ? left : right;
+}
+
+function later(left, right) {
+  if (!left) return right || "";
+  if (!right) return left;
+  return left > right ? left : right;
+}
+
+// Idempotent union of contact variants. The same key keeps the earliest
+// first-seen date and the latest last-seen date and spelling.
+export function foldAliases(existing, rows) {
+  const map = new Map();
+  const put = (row) => {
+    if (!row?.kind || !row?.key) return;
+    const id = `${row.kind}:${row.key}`;
+    const first = row.firstSeen || row.seenAt || "";
+    const last = row.lastSeen || row.seenAt || first;
+    const found = map.get(id);
+    if (!found) {
+      map.set(id, {
+        kind: row.kind,
+        key: row.key,
+        value: row.value || "",
+        firstSeen: first,
+        lastSeen: last,
+      });
+      return;
+    }
+    const nextLast = later(found.lastSeen, last);
+    const value =
+      last && (!found.lastSeen || last >= found.lastSeen)
+        ? row.value || found.value
+        : found.value;
+    found.firstSeen = earlier(found.firstSeen, first);
+    found.lastSeen = nextLast;
+    found.value = value;
+  };
+  for (const row of existing || []) put(row);
+  for (const row of rows || []) put(row);
+  return [...map.values()];
+}
+
+export function planAlternates(client, incoming, seenAt, options = {}) {
+  const rows = aliasRowsFromRecord(incoming, seenAt).filter(
+    (row) => !(options.skipEmail && row.kind === "email"),
+  );
+  const prior = [];
+  if (client?.nameKey && client?.name) {
+    prior.push({
+      kind: "name",
+      key: client.nameKey,
+      value: client.name,
+      seenAt: client.createdAt || seenAt,
+    });
+  }
+  if (client?.phoneKey && client?.phone) {
+    prior.push({
+      kind: "phone",
+      key: client.phoneKey,
+      value: client.phone,
+      seenAt: client.createdAt || seenAt,
+    });
+  }
+  if (client?.emailKey && client?.email) {
+    prior.push({
+      kind: "email",
+      key: client.emailKey,
+      value: client.email,
+      seenAt: client.createdAt || seenAt,
+    });
+  }
+  for (const alias of client?.aliases || []) {
+    prior.push(alias);
+  }
+  const folded = foldAliases(prior, rows);
+  const touched = new Set(rows.map((row) => `${row.kind}:${row.key}`));
+  if (client?.nameKey) touched.add(`name:${client.nameKey}`);
+  if (client?.phoneKey) touched.add(`phone:${client.phoneKey}`);
+  if (client?.emailKey && !options.skipEmail) {
+    touched.add(`email:${client.emailKey}`);
+  }
+  return folded.filter((row) => touched.has(`${row.kind}:${row.key}`));
 }
 
 export function mergedContact(client, incoming) {
