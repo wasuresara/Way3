@@ -19,6 +19,12 @@ test("the inquiry form does not mention Treatwell", () => {
   assert.equal(/treatwell/i.test(blob), false);
 });
 
+test("each language says the request is kept until the person asks to delete it", () => {
+  for (const language of Object.values(copy)) {
+    assert.match(language.privacy, /info@theway\.berlin/);
+  }
+});
+
 test("contact language is DE, EN, UK or RU, and Polish preselects German", () => {
   assert.equal(defaultContactLanguage("pl"), "de");
   assert.equal(defaultContactLanguage("uk"), "uk");

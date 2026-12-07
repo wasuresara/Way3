@@ -1,4 +1,4 @@
-import { STATUS_LABEL } from "./keyboard.js";
+import { statusLabel } from "./statuses.js";
 
 function berlin(iso) {
   const formatted = new Intl.DateTimeFormat("de-DE", {
@@ -14,8 +14,11 @@ function berlin(iso) {
 }
 
 function describe(event) {
+  if (event.redacted) return "Inhalt gelöscht";
+  if (event.type === "erased") return "gelöscht";
   if (event.type === "status") {
-    return `статус: ${STATUS_LABEL[event.payload?.status] || event.payload?.status || "—"}`;
+    const label = statusLabel(event.payload?.status);
+    return `статус: ${label || event.payload?.status || "—"}`;
   }
   if (event.type === "contact") return `контакт: ${event.payload?.kind || "—"}`;
   if (event.type === "anonymised") return "анонимизировано";

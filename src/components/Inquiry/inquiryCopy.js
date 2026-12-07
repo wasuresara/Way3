@@ -27,6 +27,8 @@ const copy = {
     estimateEmpty: "Der Preis erscheint nach der Auswahl",
     estimateOpen: "Dazu kommt eine Leistung ohne Preis in der Liste.",
     wish: "Wunsch, keine verbindliche Buchung.",
+    privacy:
+      "Wir speichern Name, Kontakt und diese Anfrage, um die Kundenbeziehung zu führen, bis Sie Löschung verlangen: info@theway.berlin.",
     nameError: "Bitte geben Sie Ihren Namen ein.",
     contactError:
       "Bitte geben Sie entweder eine E-Mail oder eine Telefonnummer ein.",
@@ -70,6 +72,8 @@ const copy = {
     estimateEmpty: "The price appears once you choose",
     estimateOpen: "Plus a service with no price on the list.",
     wish: "A wish, not a confirmed booking.",
+    privacy:
+      "We keep your name, contact details and this request so we can look after you as a client, until you ask us to delete them: info@theway.berlin.",
     nameError: "Please enter your name.",
     contactError: "Please enter either an email or a phone number.",
     serviceError: "Please choose at least one service.",
@@ -110,6 +114,8 @@ const copy = {
     estimateEmpty: "Ціна з’явиться після вибору",
     estimateOpen: "До суми входить послуга без ціни в прайсі.",
     wish: "Побажання, не підтверджений запис.",
+    privacy:
+      "Ми зберігаємо ім’я, контакти та цей запит, щоб вести відносини з клієнтом, доки ви не попросите видалити дані: info@theway.berlin.",
     nameError: "Будь ласка, вкажіть своє ім'я.",
     contactError: "Будь ласка, вкажіть електронну пошту або номер телефону.",
     serviceError: "Оберіть хоча б одну послугу.",
@@ -151,6 +157,8 @@ const copy = {
     estimateEmpty: "Цена появится после выбора",
     estimateOpen: "В сумму входит услуга без цены в прайсе.",
     wish: "Пожелание, не подтверждённая запись.",
+    privacy:
+      "Мы храним имя, контакты и эту заявку, чтобы вести отношения с клиентом, пока вы не попросите удалить данные: info@theway.berlin.",
     nameError: "Пожалуйста, укажите своё имя.",
     contactError: "Пожалуйста, укажите электронную почту или номер телефона.",
     serviceError: "Выберите хотя бы одну услугу.",
@@ -193,6 +201,8 @@ const copy = {
     estimateEmpty: "Cena pojawi się po wyborze",
     estimateOpen: "W wycenie jest usługa bez ceny w cenniku.",
     wish: "Życzenie, niepotwierdzona rezerwacja.",
+    privacy:
+      "Zapisujemy imię, kontakt i to zapytanie, żeby prowadzić relację z klientem, dopóki nie poprosisz o usunięcie: info@theway.berlin.",
     nameError: "Proszę podać imię.",
     contactError: "Proszę podać e-mail albo numer telefonu.",
     serviceError: "Wybierz przynajmniej jedną usługę.",

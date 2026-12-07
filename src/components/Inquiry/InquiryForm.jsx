@@ -461,6 +461,8 @@ function InquiryForm({ language = "de" }) {
           </label>
         </div>
 
+        <p className={s.hint}>{text.privacy}</p>
+
         <SubmitButton
           className={s.submitInForm}
           sending={sending}

@@ -1,7 +1,9 @@
+import { decideDeletion, erasedNotice, mayErase } from "./erasure.js";
 import { historyText } from "./historyText.js";
-import { inquiryKeyboard, STATUS_LABEL } from "./keyboard.js";
+import { inquiryKeyboard } from "./keyboard.js";
 import { renderInquiry } from "./inquiryFormat.js";
 import { linkSecret, requestOrigin } from "./links.js";
+import { canonicalStatus, statusLabel } from "./statuses.js";
 import { normalizeUsername } from "./whitelist.js";
 
 function actorName(from) {
@@ -43,7 +45,7 @@ async function allowed(chatId, env, repo) {
 function statusRecord(inquiry, status, actor, at) {
   return {
     ...inquiry,
-    statusLabel: STATUS_LABEL[status] || status,
+    statusLabel: statusLabel(status) || status,
     statusActor: actor,
     statusWhen:
       new Intl.DateTimeFormat("de-DE", {
@@ -73,6 +75,17 @@ export async function handleCallback(callback, deps) {
     return;
   }
 
+  const decision = /^(dy|dn):([a-f0-9]{8})$/.exec(data);
+  if (decision) {
+    await handleDecision(
+      callback,
+      deps,
+      decision[1] === "dy" ? "confirm" : "cancel",
+      decision[2],
+    );
+    return;
+  }
+
   const history = /^hi:([a-f0-9]{8})$/.exec(data);
   if (history) {
     const events = await repo.history(history[1]);
@@ -92,13 +105,19 @@ export async function handleCallback(callback, deps) {
     return;
   }
 
-  const status = /^st:([a-f0-9]{8}):(booked|missed|declined)$/.exec(data);
+  const status = /^st:([a-f0-9]{8}):(booked|progress|declined|missed)$/.exec(
+    data,
+  );
   if (!status) {
     await answer(fetchImpl, token, callback.id, "");
     return;
   }
   const inquiryId = status[1];
-  const next = status[2];
+  const next = canonicalStatus(status[2]);
+  if (!next) {
+    await answer(fetchImpl, token, callback.id, "");
+    return;
+  }
   const at = new Date().toISOString();
   const actor = actorName(callback.from);
   const saved = await repo.setStatus(inquiryId, next, actor, at);
@@ -131,5 +150,80 @@ export async function handleCallback(callback, deps) {
       markup,
     );
   }
-  await answer(fetchImpl, token, callback.id, STATUS_LABEL[next]);
+  await answer(fetchImpl, token, callback.id, statusLabel(next));
+}
+
+async function eraseAllowed(chatId, env, repo) {
+  const admin = String(env.TELEGRAM_CHAT_ID || "").trim();
+  const isAdmin = Boolean(admin) && String(chatId) === admin;
+  const canDelete = repo?.canDeleteChat
+    ? await repo.canDeleteChat(chatId)
+    : false;
+  return mayErase({ isAdmin, canDelete });
+}
+
+async function handleDecision(callback, deps, action, token) {
+  const { env, fetchImpl, repo } = deps;
+  const bot = String(env.TELEGRAM_BOT_TOKEN || "").trim();
+  const chatId = callback.message?.chat?.id;
+  const allowed = await eraseAllowed(chatId, env, repo);
+  if (!allowed) {
+    await answer(fetchImpl, bot, callback.id, "Nur mit +.");
+    return;
+  }
+  if (!repo?.takePending) {
+    await answer(fetchImpl, bot, callback.id, "База ещё не подключена.");
+    return;
+  }
+  const pending = await repo.takePending(token, chatId);
+  const decision = decideDeletion({ allowed: true, pending, action });
+  const promptId = callback.message?.message_id;
+  if (!decision.ok) {
+    const note =
+      decision.reason === "cancelled" ? "Abgebrochen." : "Nicht mehr gültig.";
+    if (decision.reason === "cancelled" && promptId) {
+      await editMessage(fetchImpl, bot, chatId, promptId, "Abgebrochen.", {
+        inline_keyboard: [],
+      });
+    }
+    await answer(fetchImpl, bot, callback.id, note);
+    return;
+  }
+  const at = new Date().toISOString();
+  const actor = actorName(callback.from);
+  let result = null;
+  try {
+    result =
+      decision.kind === "clear"
+        ? await repo.clearInquiry(decision.targetId, actor, at)
+        : await repo.eraseClient(decision.targetId, actor, at);
+  } catch {
+    result = null;
+  }
+  if (!result) {
+    await answer(fetchImpl, bot, callback.id, "Nicht gelöscht.");
+    return;
+  }
+  const notice = erasedNotice(actor, at);
+  for (const message of result.messages || []) {
+    await editMessage(
+      fetchImpl,
+      bot,
+      message.chatId,
+      message.messageId,
+      notice.html,
+      { inline_keyboard: [] },
+    );
+  }
+  if (promptId) {
+    await editMessage(
+      fetchImpl,
+      bot,
+      chatId,
+      promptId,
+      decision.kind === "clear" ? "Anfrage geleert." : "Kunde gelöscht.",
+      { inline_keyboard: [] },
+    );
+  }
+  await answer(fetchImpl, bot, callback.id, "Gelöscht.");
 }
