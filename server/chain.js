@@ -48,15 +48,38 @@ export function sealEvent(prevHash, seq, fields) {
 
 export function verifyEvents(events) {
   let prev = GENESIS;
+  let redacted = 0;
   for (let index = 0; index < events.length; index += 1) {
     const event = events[index];
     if (event.seq !== index + 1 || event.prevHash !== prev) {
-      return { ok: false, brokenSeq: event.seq, count: events.length };
+      return {
+        ok: false,
+        brokenSeq: event.seq,
+        count: events.length,
+        redacted,
+      };
     }
-    if (event.eventHash !== hashEvent(event)) {
-      return { ok: false, brokenSeq: event.seq, count: events.length };
+    if (event.redacted) {
+      // The payload was wiped for a deletion request. The stored hash
+      // still links this event to the next one.
+      if (!/^[a-f0-9]{64}$/.test(String(event.eventHash || ""))) {
+        return {
+          ok: false,
+          brokenSeq: event.seq,
+          count: events.length,
+          redacted,
+        };
+      }
+      redacted += 1;
+    } else if (event.eventHash !== hashEvent(event)) {
+      return {
+        ok: false,
+        brokenSeq: event.seq,
+        count: events.length,
+        redacted,
+      };
     }
     prev = event.eventHash;
   }
-  return { ok: true, count: events.length, brokenSeq: null };
+  return { ok: true, count: events.length, brokenSeq: null, redacted };
 }

@@ -1,15 +1,24 @@
 import { goUrl, whatsAppDigits } from "./links.js";
+import { STATUS_LABEL } from "./statuses.js";
 
-export const STATUS_LABEL = {
-  booked: "Записан",
-  missed: "Не записан / не дозвонились",
-  declined: "Отклонён",
-};
+export { STATUS_LABEL };
 
 export function inquiryKeyboard({ origin, secret, inquiryId, record, chatId }) {
+  if (record?.anonymised) {
+    return {
+      inline_keyboard: [
+        [{ text: "История", callback_data: `hi:${inquiryId}` }],
+      ],
+    };
+  }
   const rows = [
     [{ text: STATUS_LABEL.booked, callback_data: `st:${inquiryId}:booked` }],
-    [{ text: STATUS_LABEL.missed, callback_data: `st:${inquiryId}:missed` }],
+    [
+      {
+        text: STATUS_LABEL.progress,
+        callback_data: `st:${inquiryId}:progress`,
+      },
+    ],
     [
       {
         text: STATUS_LABEL.declined,
@@ -18,7 +27,6 @@ export function inquiryKeyboard({ origin, secret, inquiryId, record, chatId }) {
     ],
     [{ text: "История", callback_data: `hi:${inquiryId}` }],
   ];
-  if (record?.anonymised) return { inline_keyboard: rows };
   const contacts = [];
   const digits = whatsAppDigits(record?.phone);
   if (secret && record?.phone) {

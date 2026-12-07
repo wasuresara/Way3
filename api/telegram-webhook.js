@@ -1,6 +1,13 @@
 /* eslint-env node */
+import {
+  clearChatCommands,
+  invalidateBotCommands,
+  syncMenuFromStore,
+  unknownCommandText,
+} from "../server/botCommands.js";
 import { historyText } from "../server/historyText.js";
 import { createNeonRepo } from "../server/repo.js";
+import { actorFrom, handleStaffCommand } from "../server/staffCommands.js";
 import { handleCallback } from "../server/telegramActions.js";
 import { sendTelegramText } from "../server/telegramSend.js";
 import {
@@ -55,10 +62,19 @@ function defaultStore(env) {
   return createNeonRepo(env);
 }
 
-async function replyTo(fetchImpl, env, chatId, text) {
+async function replyTo(fetchImpl, env, chatId, text, markup) {
   const token = String(env.TELEGRAM_BOT_TOKEN || "").trim();
   if (!token || !text) return;
-  await sendTelegramText(fetchImpl, token, chatId, text);
+  const extra = markup ? { reply_markup: markup } : {};
+  await sendTelegramText(fetchImpl, token, chatId, text, extra);
+}
+
+function firstToken(arg) {
+  return (
+    String(arg || "")
+      .trim()
+      .split(/\s+/)[0] || ""
+  );
 }
 
 function addedText(name) {
@@ -89,6 +105,16 @@ export async function handleWebhook(request, deps = {}) {
     return json({ ok: true }, 200);
   }
 
+  const syncMenu = async () => {
+    if (deps.syncCommands === false) return;
+    try {
+      await syncMenuFromStore({ fetchImpl, env, store });
+    } catch {
+      invalidateBotCommands();
+    }
+  };
+  await syncMenu();
+
   if (update?.callback_query) {
     await handleCallback(update.callback_query, {
       env,
@@ -104,11 +130,59 @@ export async function handleWebhook(request, deps = {}) {
     return json({ ok: true }, 200);
 
   const command = parseCommand(message.text || "");
-  if (!command) return json({ ok: true }, 200);
-
   const chatId = message.chat.id;
   const username = message.from?.username || "";
-  const say = (text) => replyTo(fetchImpl, env, chatId, text);
+  const say = (text, markup) => replyTo(fetchImpl, env, chatId, text, markup);
+  if (!command) {
+    if (
+      String(message.text || "")
+        .trim()
+        .startsWith("/")
+    ) {
+      await say(unknownCommandText());
+    }
+    await syncMenu();
+    return json({ ok: true }, 200);
+  }
+
+  if (
+    command.name === "help" ||
+    command.name === "client" ||
+    command.name === "stats" ||
+    command.name === "delete" ||
+    command.name === "clear" ||
+    command.name === "grant" ||
+    command.name === "revoke"
+  ) {
+    const staff = isAdmin(chatId, env)
+      ? true
+      : repo.allowedChat
+        ? await repo.allowedChat(chatId)
+        : false;
+    const plus = isAdmin(chatId, env)
+      ? true
+      : repo.canDeleteChat
+        ? await repo.canDeleteChat(chatId)
+        : false;
+    try {
+      const result = await handleStaffCommand({
+        command,
+        chatId,
+        actor: actorFrom(message.from),
+        isAdmin: isAdmin(chatId, env),
+        staff,
+        plus,
+        repo,
+        store,
+      });
+      if (result?.text) await say(result.text, result.markup);
+      if (result?.changed) await syncMenu();
+    } catch {
+      await say(COPY.retry);
+    }
+    await syncMenu();
+    return json({ ok: true }, 200);
+  }
 
   if (
     command.name === "add" ||
@@ -124,11 +198,17 @@ export async function handleWebhook(request, deps = {}) {
       }
       let status = "invalid";
       let name = "";
+      let removedChat = "";
+      if (command.name === "remove") {
+        const current = await store.read();
+        const target = normalizeUsername(firstToken(command.arg));
+        removedChat = current?.users?.[target]?.chatId || "";
+      }
       const updated = await store.update((data) => {
         const result =
           command.name === "add"
-            ? addUser(data, command.arg)
-            : removeUser(data, command.arg);
+            ? addUser(data, firstToken(command.arg))
+            : removeUser(data, firstToken(command.arg));
         status = result.status;
         name = result.name || "";
         return result.data;
@@ -144,12 +224,28 @@ export async function handleWebhook(request, deps = {}) {
         else await say(COPY.addUsage);
       } else if (status === "removed") {
         await say(`@${name} ist entfernt und bekommt keine Anfragen mehr.`);
+        if (
+          removedChat &&
+          String(removedChat) !== String(env.TELEGRAM_CHAT_ID || "").trim()
+        ) {
+          try {
+            await clearChatCommands({
+              fetchImpl,
+              token: String(env.TELEGRAM_BOT_TOKEN || "").trim(),
+              chatId: removedChat,
+            });
+            invalidateBotCommands();
+          } catch {
+            // The person is already off the list. The menu can be cleared later.
+          }
+        }
       } else if (status === "missing") {
         await say(`@${name} steht nicht auf der Liste.`);
       } else await say(COPY.removeUsage);
     } catch {
       await say(COPY.retry);
     }
+    await syncMenu();
     return json({ ok: true }, 200);
   }
 
@@ -168,14 +264,17 @@ export async function handleWebhook(request, deps = {}) {
         const result = await repo.verify();
         await say(
           result.ok
-            ? `Kette in Ordnung, ${result.count} Ereignisse.`
+            ? result.redacted
+              ? `Kette in Ordnung, ${result.count} Ereignisse. ${result.redacted} ohne Inhalt nach Löschung.`
+              : `Kette in Ordnung, ${result.count} Ereignisse.`
             : `Kette unterbrochen bei seq ${result.brokenSeq}.`,
         );
-      } else if (!/^[a-f0-9]{8}$/.test(command.arg)) {
+      } else if (!/^[a-f0-9]{8}$/.test(firstToken(command.arg).toLowerCase())) {
         await say("So geht's: /history <id>");
       } else {
-        const events = await repo.history(command.arg);
-        await say(historyText(command.arg, events));
+        const inquiryId = firstToken(command.arg).toLowerCase();
+        const events = await repo.history(inquiryId);
+        await say(historyText(inquiryId, events));
       }
     } catch {
       await say(COPY.retry);
@@ -202,6 +301,7 @@ export async function handleWebhook(request, deps = {}) {
       if (updated == null) await say(COPY.notReady);
       else if (status === "subscribed") await say(COPY.welcome);
       else await say(COPY.closed);
+      await syncMenu();
     } catch {
       await say(COPY.notReady);
     }
@@ -224,6 +324,7 @@ export async function handleWebhook(request, deps = {}) {
       if (updated == null || status === "closed")
         return json({ ok: true }, 200);
       await say(status === "stopped" ? COPY.stopped : COPY.already);
+      await syncMenu();
     } catch {
       return json({ ok: true }, 200);
     }

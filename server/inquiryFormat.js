@@ -114,6 +114,7 @@ export function renderInquiry(record, receivedAt = new Date()) {
     record.name ? `Name: ${record.name}` : null,
     record.phone ? `Telefon: ${phoneShown}` : null,
     record.email ? `E-Mail: ${record.email}` : null,
+    record.visitNo > 1 ? `Bekannter Gast, Anfrage ${record.visitNo}` : null,
     `Sprache der Seite: ${language}`,
     `Kategorie: ${(record.categories || []).join(", ")}`,
     "",
@@ -140,6 +141,9 @@ export function renderInquiry(record, receivedAt = new Date()) {
     record.name ? `<b>Name:</b> ${esc(record.name)}` : null,
     record.phone ? `<b>Telefon:</b> ${esc(phoneShown)}` : null,
     record.email ? `<b>E-Mail:</b> ${esc(record.email)}` : null,
+    record.visitNo > 1
+      ? `Bekannter Gast, Anfrage ${Number(record.visitNo)}`
+      : null,
     `<b>Sprache der Seite:</b> ${esc(language)}`,
     `<b>Kategorie:</b> ${esc((record.categories || []).join(", "))}`,
     "",

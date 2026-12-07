@@ -26,6 +26,7 @@ export function parseWhitelist(text) {
       users[name] = {
         chatId,
         subscribed: Boolean(value.subscribed && chatId),
+        canDelete: Boolean(value.canDelete),
       };
     }
     return { version: 1, users };
@@ -34,13 +35,16 @@ export function parseWhitelist(text) {
   }
 }
 
+const COMMAND_NAMES =
+  "start|stop|add|remove|list|history|verify|help|client|stats|grant|revoke|delete|clear";
+
 export function parseCommand(text) {
-  const match =
-    /^\/(start|stop|add|remove|list|history|verify)(?:@[a-zA-Z0-9_]+)?(?:\s+(\S+))?/i.exec(
-      String(text ?? "").trim(),
-    );
+  const match = new RegExp(
+    `^/(${COMMAND_NAMES})(?:@[a-zA-Z0-9_]+)?(?:\\s+([\\s\\S]+))?$`,
+    "i",
+  ).exec(String(text ?? "").trim());
   if (!match) return null;
-  return { name: match[1].toLowerCase(), arg: match[2] || "" };
+  return { name: match[1].toLowerCase(), arg: (match[2] || "").trim() };
 }
 
 export function addUser(data, rawName) {
@@ -54,7 +58,7 @@ export function addUser(data, rawName) {
       ...data,
       users: {
         ...data.users,
-        [name]: { chatId: null, subscribed: false },
+        [name]: { chatId: null, subscribed: false, canDelete: false },
       },
     },
   };
@@ -67,6 +71,44 @@ export function removeUser(data, rawName) {
   const users = { ...data.users };
   delete users[name];
   return { status: "removed", name, data: { ...data, users } };
+}
+
+export function grantDelete(data, rawName) {
+  const name = normalizeUsername(rawName);
+  if (!name) return { data, status: "invalid" };
+  const current = data.users[name];
+  if (!current) return { data, status: "missing", name };
+  if (current.canDelete) return { data, status: "exists", name };
+  return {
+    status: "granted",
+    name,
+    data: {
+      ...data,
+      users: {
+        ...data.users,
+        [name]: { ...current, canDelete: true },
+      },
+    },
+  };
+}
+
+export function revokeDelete(data, rawName) {
+  const name = normalizeUsername(rawName);
+  if (!name) return { data, status: "invalid" };
+  const current = data.users[name];
+  if (!current) return { data, status: "missing", name };
+  if (!current.canDelete) return { data, status: "absent", name };
+  return {
+    status: "revoked",
+    name,
+    data: {
+      ...data,
+      users: {
+        ...data.users,
+        [name]: { ...current, canDelete: false },
+      },
+    },
+  };
 }
 
 export function subscribe(data, rawName, chatId) {
@@ -123,7 +165,8 @@ export function listText(data) {
     const user = data.users[name];
     const state =
       user.subscribed && user.chatId ? "empfängt" : "wartet auf /start";
-    return `• @${name} — ${state}`;
+    const mark = user.canDelete ? " — +" : "";
+    return `• @${name} — ${state}${mark}`;
   });
   return ["Whitelist:", ...lines].join("\n");
 }

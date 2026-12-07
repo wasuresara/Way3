@@ -23,6 +23,7 @@ test("the event log detects a changed payload", () => {
     ok: true,
     count: 2,
     brokenSeq: null,
+    redacted: 0,
   });
   const tampered = { ...second, payload: { status: "declined" } };
   assert.equal(verifyEvents([first, tampered]).ok, false);

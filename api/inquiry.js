@@ -3,7 +3,7 @@ import { normalizeInquiry } from "../src/components/Inquiry/inquiryCatalog.js";
 import { renderInquiry } from "../server/inquiryFormat.js";
 import { inquiryKeyboard } from "../server/keyboard.js";
 import { linkSecret, requestOrigin } from "../server/links.js";
-import { createNeonRepo, retentionMonths } from "../server/repo.js";
+import { createNeonRepo } from "../server/repo.js";
 import { sendTelegramHtml } from "../server/telegramSend.js";
 import { subscriberChatIds } from "../server/whitelist.js";
 
@@ -161,23 +161,25 @@ export async function handleInquiry(request, deps = {}) {
   if (parsed.honeypot) return json({ ok: true }, 200, request);
 
   const repo = deps.repo || createNeonRepo(env);
-  if (repo.configured && repo.anonymiseExpired) {
-    try {
-      await repo.anonymiseExpired(retentionMonths(env));
-    } catch {
-      // Retention must not block a new inquiry.
-    }
-  }
   let inquiryId = null;
+  let record = parsed.record;
   if (repo.configured && repo.createInquiry) {
     try {
-      inquiryId = await repo.createInquiry(parsed.record, now.toISOString());
+      inquiryId = await repo.createInquiry(record, now.toISOString());
     } catch {
       inquiryId = null;
     }
   }
+  if (inquiryId && repo.getInquiry) {
+    try {
+      const saved = await repo.getInquiry(inquiryId);
+      if (saved?.visitNo > 1) record = { ...record, visitNo: saved.visitNo };
+    } catch {
+      // The message still goes out if the visit number cannot be read.
+    }
+  }
 
-  const rendered = renderInquiry(parsed.record, now);
+  const rendered = renderInquiry(record, now);
   const telegram = telegramConfig(env);
   if (telegram) {
     const chatIds = await recipientChatIds(env, deps, repo);

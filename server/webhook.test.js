@@ -65,7 +65,12 @@ test("admin can add, a member can start and stop, strangers stay out", async () 
     return Response.json({ ok: true });
   };
   const run = (body) =>
-    handleWebhook(request(body), { env: ENV, fetch: fetchImpl, store });
+    handleWebhook(request(body), {
+      env: ENV,
+      fetch: fetchImpl,
+      store,
+      syncCommands: false,
+    });
 
   assert.equal((await run(message(999, "/add @Annab"))).status, 200);
   assert.equal(replies.length, 0);
@@ -109,6 +114,7 @@ test("non-whitelisted messages and a down store stay quiet or explain", async ()
     env: ENV,
     fetch: fetchImpl,
     store: memoryStore(null),
+    syncCommands: false,
   });
   assert.equal(replies.length, 0);
 
@@ -116,6 +122,46 @@ test("non-whitelisted messages and a down store stay quiet or explain", async ()
     env: ENV,
     fetch: fetchImpl,
     store: memoryStore(null),
+    syncCommands: false,
   });
   assert.match(replies.at(-1), /DATABASE_URL/);
+});
+
+test("an unknown command points at /help, and help follows who is asking", async () => {
+  const store = memoryStore(emptyWhitelist());
+  const replies = [];
+  const fetchImpl = async (url, options) => {
+    if (String(url).includes("sendMessage")) {
+      replies.push(JSON.parse(options.body).text);
+    }
+    return Response.json({ ok: true });
+  };
+  const run = (body) =>
+    handleWebhook(request(body), {
+      env: ENV,
+      fetch: fetchImpl,
+      store,
+      syncCommands: false,
+    });
+
+  await run(message(111, "/nope"));
+  assert.match(replies.at(-1), /\/help/);
+  await run(message(111, "Hallo"));
+  assert.equal(replies.length, 1);
+  await run(message(111, "/help"));
+  assert.match(replies.at(-1), /Kundenarbeit/);
+  assert.match(replies.at(-1), /Entwickler/);
+  assert.match(replies.at(-1), /\/verify/);
+  await run(message(999, "/help", "stranger"));
+  assert.match(replies.at(-1), /für das Team/);
+  assert.doesNotMatch(replies.at(-1), /\/grant/);
+
+  await run(message(111, "/add @annab"));
+  await run(message(111, "/grant @annab"));
+  assert.match(replies.at(-1), /darf jetzt löschen/);
+  await run(message(111, "/list"));
+  assert.match(replies.at(-1), /@annab — wartet auf \/start — \+/);
+  const before = replies.length;
+  await run(message(999, "/delete Anna Berger", "annab"));
+  assert.equal(replies.length, before);
 });

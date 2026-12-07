@@ -1,6 +1,18 @@
 import { randomBytes } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
 import { GENESIS, sealEvent, verifyEvents } from "./chain.js";
+import { canonicalStatus } from "./statuses.js";
+import { parsePeriod, summarise } from "./stats.js";
+import {
+  applyCrmSchema,
+  clearInquiryRecord,
+  eraseClientRecords,
+  insertPending,
+  linkClient,
+  mapClientRow,
+  searchClientRows,
+  takePending,
+} from "./crmDb.js";
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS whitelist_users (
@@ -55,10 +67,10 @@ export function databaseUrl(env = process.env) {
   return String(env.DATABASE_URL || env.POSTGRES_URL || "").trim();
 }
 
-export function retentionMonths(env = process.env) {
-  const value = Number(String(env.INQUIRY_RETENTION_MONTHS ?? "12").trim());
-  if (!Number.isInteger(value) || value < 0 || value > 120) return 12;
-  return value;
+// Client records stay until someone asks for deletion. The old 12-month
+// default (INQUIRY_RETENTION_MONTHS) is retired and ignored.
+export function retentionMonths() {
+  return 0;
 }
 
 const clients = new Map();
@@ -74,6 +86,7 @@ async function ensureSchema(sql) {
       sql,
       (async () => {
         for (const statement of SCHEMA) await sql.query(statement);
+        await applyCrmSchema(sql);
       })().catch((error) => {
         ready.delete(sql);
         throw error;
@@ -89,6 +102,7 @@ function usersFromRows(rows) {
     users[row.username] = {
       chatId: row.chat_id ? String(row.chat_id) : null,
       subscribed: Boolean(row.subscribed && row.chat_id),
+      canDelete: Boolean(row.can_delete),
     };
   }
   return { version: 1, users };
@@ -104,6 +118,7 @@ function mapEvent(row) {
     prevHash: row.prev_hash,
     eventHash: row.event_hash,
     at: row.at_iso,
+    redacted: Boolean(row.redacted),
   };
 }
 
@@ -133,6 +148,8 @@ function mapInquiry(row) {
     statusActor: row.status_actor || "",
     statusAt: row.status_at ? new Date(row.status_at).toISOString() : "",
     createdAt: new Date(row.created_at).toISOString(),
+    clientId: row.client_id || "",
+    visitNo: row.visit_no == null ? 0 : Number(row.visit_no),
   };
 }
 
@@ -180,14 +197,14 @@ export function createNeonRepo(env = process.env) {
     async read() {
       if (!(await gate())) return null;
       const rows = await sql`
-        SELECT username, chat_id, subscribed FROM whitelist_users ORDER BY username
+        SELECT username, chat_id, subscribed, can_delete FROM whitelist_users ORDER BY username
       `;
       return usersFromRows(rows);
     },
     async update(mutator) {
       if (!(await gate())) return null;
       const current = usersFromRows(
-        await sql`SELECT username, chat_id, subscribed FROM whitelist_users`,
+        await sql`SELECT username, chat_id, subscribed, can_delete FROM whitelist_users`,
       );
       const next = mutator(current);
       if (next === current) return current;
@@ -195,8 +212,14 @@ export function createNeonRepo(env = process.env) {
       const writes = entries.map(
         ([name, user]) =>
           sql`
-            INSERT INTO whitelist_users (username, chat_id, subscribed, updated_at)
-            VALUES (${name}, ${user.chatId}, ${Boolean(user.subscribed)}, now())
+            INSERT INTO whitelist_users (username, chat_id, subscribed, can_delete, updated_at)
+            VALUES (
+              ${name},
+              ${user.chatId},
+              ${Boolean(user.subscribed)},
+              ${Boolean(user.canDelete)},
+              now()
+            )
           `,
       );
       await sql.transaction([sql`DELETE FROM whitelist_users`, ...writes]);
@@ -213,13 +236,20 @@ export function createNeonRepo(env = process.env) {
           open: Boolean(line.open),
         }),
       );
+      let link = null;
+      try {
+        link = await linkClient(sql, record);
+      } catch {
+        link = null;
+      }
       for (let attempt = 0; attempt < 3; attempt += 1) {
         const id = randomBytes(4).toString("hex");
         try {
           await sql`
             INSERT INTO inquiries (
               id, name, phone, email, site_language, contact_language, categories,
-              services_json, hair_length, preferred_date, preferred_time, estimate, open_count
+              services_json, hair_length, preferred_date, preferred_time, estimate,
+              open_count, client_id, visit_no
             )
             VALUES (
               ${id},
@@ -234,7 +264,9 @@ export function createNeonRepo(env = process.env) {
               ${record.date},
               ${record.time},
               ${record.shownEstimate || record.estimate || ""},
-              ${record.open || 0}
+              ${record.open || 0},
+              ${link?.clientId || null},
+              ${link?.visitNo || null}
             )
           `;
           try {
@@ -263,9 +295,11 @@ export function createNeonRepo(env = process.env) {
     },
     async setStatus(inquiryId, status, actor, at) {
       if (!(await gate())) return null;
+      const stored = canonicalStatus(status);
+      if (!stored) return null;
       const updated = await sql`
         UPDATE inquiries
-        SET status = ${status}, status_actor = ${actor}, status_at = ${at}::timestamptz
+        SET status = ${stored}, status_actor = ${actor}, status_at = ${at}::timestamptz
         WHERE id = ${inquiryId} AND anonymised_at IS NULL
         RETURNING id
       `;
@@ -275,7 +309,7 @@ export function createNeonRepo(env = process.env) {
         type: "status",
         actor,
         at,
-        payload: { status },
+        payload: { status: stored },
       });
       return inquiryId;
     },
@@ -345,26 +379,82 @@ export function createNeonRepo(env = process.env) {
       `;
       return rows[0]?.username || "";
     },
-    async anonymiseExpired(months) {
-      if (!(await gate()) || !months) return [];
+    async anonymiseExpired() {
+      // Kept so older callers no-op. Clients are not expired on a timer.
+      return [];
+    },
+    async searchClients(query) {
+      if (!(await gate())) return [];
+      const rows = await searchClientRows(sql, query);
+      return rows.map(mapClientRow);
+    },
+    async clientProfile(clientId) {
+      if (!(await gate())) return null;
       const rows = await sql`
-        UPDATE inquiries
-        SET name = NULL, phone = NULL, email = NULL, anonymised_at = now()
-        WHERE anonymised_at IS NULL
-          AND created_at < now() - make_interval(months => ${months})
-        RETURNING id
+        SELECT * FROM clients WHERE id = ${clientId} AND deleted_at IS NULL
       `;
-      const at = new Date().toISOString();
-      for (const row of rows) {
-        await appendEvent(sql, {
-          inquiryId: row.id,
-          type: "anonymised",
-          actor: "system",
-          at,
-          payload: { months },
-        });
-      }
-      return rows.map((row) => row.id);
+      const client = mapClientRow(rows[0]);
+      if (!client) return null;
+      const inquiries = await sql`
+        SELECT * FROM inquiries
+        WHERE client_id = ${clientId}
+        ORDER BY created_at ASC, id ASC
+      `;
+      return { client, inquiries: inquiries.map(mapInquiry) };
+    },
+    async stats(arg, now = new Date()) {
+      if (!(await gate())) return null;
+      const period = parsePeriod(arg, now);
+      if (!period) return { error: "period" };
+      const clients = await sql`
+        SELECT COUNT(*)::int AS n FROM clients WHERE deleted_at IS NULL
+      `;
+      const rows = await sql`
+        SELECT i.client_id, i.created_at, i.status, i.anonymised_at,
+               c.deleted_at AS client_deleted
+        FROM inquiries i
+        LEFT JOIN clients c ON c.id = i.client_id
+      `;
+      const report = summarise({
+        clientCount: Number(clients[0]?.n || 0),
+        from: period.from ? period.from.getTime() : null,
+        to: period.to ? period.to.getTime() : null,
+        inquiries: rows.map((row) => ({
+          clientId: row.client_id || "",
+          createdAt: new Date(row.created_at).toISOString(),
+          status: canonicalStatus(row.status) || row.status || "",
+          anonymised: Boolean(row.anonymised_at),
+          clientDeleted: Boolean(row.client_deleted),
+        })),
+      });
+      return { period, report };
+    },
+    async canDeleteChat(chatId) {
+      if (!(await gate())) return false;
+      const rows = await sql`
+        SELECT 1 FROM whitelist_users
+        WHERE chat_id = ${String(chatId)}
+          AND can_delete = TRUE
+          AND subscribed = TRUE
+        LIMIT 1
+      `;
+      return rows.length > 0;
+    },
+    async createPending(fields) {
+      if (!(await gate())) return null;
+      return insertPending(sql, fields);
+    },
+    async takePending(id, chatId) {
+      if (!(await gate())) return null;
+      return takePending(sql, id, chatId);
+    },
+    async eraseClient(clientId, actor, at) {
+      if (!(await gate())) return null;
+      return eraseClientRecords(sql, appendEvent, { clientId, actor, at });
+    },
+    async clearInquiry(inquiryId, actor, at) {
+      if (!(await gate())) return null;
+      return clearInquiryRecord(sql, appendEvent, { inquiryId, actor, at });
     },
   };
 }
