@@ -15,7 +15,7 @@ import Karriere from "./components/Karriere/Karriere";
 import Chat from "./components/Chat/Chat";
 import { t } from "./i18n";
 import { useMediaQuery } from "./hooks/useMediaQuery";
-
+import { SpeedInsights } from "@vercel/speed-insights/next"
 const LANGUAGES = [
   { code: "de", label: "DE" },
   { code: "en", label: "EN" },
@@ -23,7 +23,7 @@ const LANGUAGES = [
   { code: "ru", label: "РУ", fullName: "Русский" },
   { code: "pl", label: "PL", fullName: "Polski" },
 ];
-
+<SpeedInsights/>
 const NAV_ITEMS = [
   {
     id: "home",
