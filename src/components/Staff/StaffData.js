@@ -199,11 +199,11 @@ export const betaOnlyMembers = [
     works: [],
     tags: { de: [], en: [], uk: [], ru: [], pl: [] },
     description: {
-      de: "Mehr bald.",
-      en: "More soon.",
-      uk: "Більше незабаром.",
-      ru: "Подробности скоро.",
-      pl: "Więcej wkrótce.",
+      de: "Für mich sind Nägel mehr als nur Maniküre – sie sind Ausdruck deiner Persönlichkeit. Als Künstlerin in meinem Handwerk verbinde ich Präzision, Kreativität und Liebe zum Detail, um individuelle Nageldesigns zu gestalten, die perfekt zu dir passen. Ob elegant, dezent oder außergewöhnlich – gemeinsam kreieren wir etwas Besonderes, das deine Einzigartigkeit unterstreicht.\nIch freue mich darauf, deine Nägel zu kleinen Kunstwerken zu machen! 🤍",
+      en: "For me, nails are more than just a manicure — they're an expression of your personality. As an artist in my craft, I combine precision, creativity and a love of detail to create individual nail designs that fit you perfectly. Whether elegant, subtle or extraordinary — together we'll create something special that highlights your uniqueness.\nI look forward to turning your nails into little works of art! 🤍",
+      uk: "Для мене нігті — це більше, ніж просто манікюр: вони виражають твою особистість. Як мисткиня свого ремесла, я поєдную точність, креативність і любов до деталей, щоб створювати індивідуальні дизайни нігтів, які ідеально пасують тобі. Елегантно, стримано чи незвично — разом ми створимо щось особливе, що підкреслить твою унікальність.\nЯ з радістю перетворю твої нігті на маленькі витвори мистецтва! 🤍",
+      ru: "Для меня ногти — это больше, чем просто маникюр: они выражение твоей личности. Как художница своего ремесла, я сочетаю точность, креативность и любовь к деталям, чтобы создавать индивидуальные дизайны ногтей, которые идеально тебе подходят. Элегантно, сдержанно или необычно — вместе мы создадим что-то особенное, что подчеркнёт твою уникальность.\nЯ с радостью превращу твои ногти в маленькие произведения искусства! 🤍",
+      pl: "Dla mnie paznokcie to więcej niż tylko manicure — są wyrazem twojej osobowości. Jako artystka w swoim rzemiośle łączę precyzję, kreatywność i miłość do detalu, żeby tworzyć indywidualne designy paznokci, które idealnie do ciebie pasują. Elegancko, subtelnie albo niecodziennie — razem stworzymy coś wyjątkowego, co podkreśli twoją niepowtarzalność.\nJuż się cieszę, że zamienię twoje paznokcie w małe dzieła sztuki! 🤍",
     },
   },
 ];
