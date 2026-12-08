@@ -617,6 +617,9 @@ test("help lists every command in groups, and the menu is scoped", async () => {
   assert.ok(admin.includes("verify"));
   assert.ok(admin.includes("grant"));
   assert.ok(admin.includes("add"));
+  assert.ok(admin.includes("purge"));
+  assert.equal(staff.includes("purge"), false);
+  assert.equal(plus.includes("purge"), false);
 
   const calls = [];
   await syncBotCommands({
@@ -645,6 +648,23 @@ test("help lists every command in groups, and the menu is scoped", async () => {
     byScope["chat:111"].body.commands.some(
       (command) => command.command === "verify",
     ),
+  );
+  assert.ok(
+    byScope["chat:111"].body.commands.some(
+      (command) => command.command === "purge",
+    ),
+  );
+  assert.equal(
+    byScope["chat:333"].body.commands.some(
+      (command) => command.command === "purge",
+    ),
+    false,
+  );
+  assert.equal(
+    byScope["default:"].body.commands.some(
+      (command) => command.command === "purge",
+    ),
+    false,
   );
   assert.ok(
     byScope["chat:333"].body.commands.some(

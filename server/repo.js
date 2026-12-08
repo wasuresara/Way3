@@ -6,9 +6,13 @@ import { parsePeriod, summarise } from "./stats.js";
 import { historyEntries } from "./historyText.js";
 import {
   applyCrmSchema,
+  cancelPurgeNonce,
   clearInquiryRecord,
+  countOperationalRows,
   eraseClientRecords,
   insertPending,
+  purgeOperationalData,
+  savePurgeNonce as storePurgeNonce,
   linkClient,
   listClientDirectory,
   loadClientBundle,
@@ -505,6 +509,22 @@ export function createNeonRepo(env = process.env) {
         LIMIT 1
       `;
       return rows.length > 0;
+    },
+    async purgeCounts() {
+      if (!(await gate())) return null;
+      return countOperationalRows(sql);
+    },
+    async savePurgeNonce(fields) {
+      if (!(await gate())) return false;
+      return storePurgeNonce(sql, fields);
+    },
+    async cancelPurge(nonce, chatId) {
+      if (!(await gate())) return false;
+      return cancelPurgeNonce(sql, nonce, chatId);
+    },
+    async purgeAll({ nonce, chatId }) {
+      if (!(await gate())) return { ok: false, reason: "failed" };
+      return purgeOperationalData(sql, { nonce, chatId });
     },
     async createPending(fields) {
       if (!(await gate())) return null;

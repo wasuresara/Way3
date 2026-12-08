@@ -3,6 +3,7 @@ import { deliverHistory } from "./historyDelivery.js";
 import { inquiryKeyboard } from "./keyboard.js";
 import { renderInquiry } from "./inquiryFormat.js";
 import { linkSecret, requestOrigin } from "./links.js";
+import { isPurgeCallback, resolvePurgeCallback } from "./purge.js";
 import { canonicalStatus, statusLabel } from "./statuses.js";
 import { normalizeUsername } from "./whitelist.js";
 
@@ -60,10 +61,50 @@ function statusRecord(inquiry, status, actor, at) {
   };
 }
 
+async function presentPurge(callback, deps) {
+  const { env, fetchImpl, repo } = deps;
+  const bot = String(env.TELEGRAM_BOT_TOKEN || "").trim();
+  const chatId = callback.message?.chat?.id;
+  const messageId = callback.message?.message_id;
+  let outcome = null;
+  try {
+    outcome = await resolvePurgeCallback({
+      data: String(callback.data || ""),
+      chatId,
+      fromId: callback.from?.id,
+      chatType: callback.message?.chat?.type,
+      env,
+      repo,
+      now: deps.now,
+    });
+  } catch {
+    outcome = null;
+  }
+  if (!outcome) {
+    await answer(
+      fetchImpl,
+      bot,
+      callback.id,
+      "Не получилось очистить базу. Данные не изменены.",
+    );
+    return;
+  }
+  if (outcome.editText && messageId != null) {
+    await editMessage(fetchImpl, bot, chatId, messageId, outcome.editText, {
+      inline_keyboard: [],
+    });
+  }
+  await answer(fetchImpl, bot, callback.id, outcome.answer || "");
+}
+
 export async function handleCallback(callback, deps) {
   const { env, fetchImpl, repo } = deps;
   const token = String(env.TELEGRAM_BOT_TOKEN || "").trim();
   const data = String(callback.data || "");
+  if (isPurgeCallback(data)) {
+    await presentPurge(callback, deps);
+    return;
+  }
   const chatId = callback.message?.chat?.id;
   const permitted = await allowed(chatId, env, repo);
   if (!permitted) {
