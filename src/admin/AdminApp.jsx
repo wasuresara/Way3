@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { STATUS_LABEL } from "../../server/statuses.js";
+import {
+  applyLaunchTheme,
+  readLaunchInitData,
+  waitForInitData,
+} from "../../server/telegramQuery.js";
 import { DEMO_CLIENTS, DEMO_DETAILS, searchClients } from "./demoData.js";
 import "./admin.css";
 
@@ -10,13 +15,29 @@ const SORTS = [
 ];
 
 const ERRORS = {
-  forbidden: "Нет доступа.",
+  forbidden: "Нет доступа для этого аккаунта Telegram.",
   missing: "Не найдено.",
   same: "Это один и тот же клиент.",
   keep_one: "Оставьте хотя бы одну заявку у этого клиента.",
   foreign: "Заявка принадлежит другому клиенту.",
   empty: "Выберите заявки.",
   store: "База ещё не подключена.",
+  hash: "Данные Telegram не прошли проверку.",
+  auth_date: "Сессия Telegram устарела. Откройте «📒 Клиенты» ещё раз.",
+  stale: "Сессия Telegram устарела. Откройте «📒 Клиенты» ещё раз.",
+  user: "В данных Telegram нет пользователя.",
+  unavailable: "Вход через Telegram сейчас недоступен.",
+};
+
+const GATE = {
+  missing:
+    "Данные Telegram не получены. Откройте эту страницу из Telegram кнопкой «📒 Клиенты».",
+  forbidden: "Нет доступа для этого аккаунта Telegram.",
+  hash: ERRORS.hash,
+  auth_date: ERRORS.auth_date,
+  stale: ERRORS.stale,
+  user: ERRORS.user,
+  unavailable: ERRORS.unavailable,
 };
 
 function berlin(iso, withTime) {
@@ -83,7 +104,8 @@ async function callAdmin(path, initData, options = {}) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok || data.ok === false) {
     const error = new Error(data.error || "error");
-    error.code = response.status === 403 ? "forbidden" : data.error || "error";
+    error.code =
+      data.error || (response.status === 403 ? "forbidden" : "error");
     throw error;
   }
   return data;
@@ -102,7 +124,7 @@ export default function AdminApp() {
   const [dir, setDir] = useState("desc");
   const [access, setAccess] = useState({ canDelete: false, canMerge: false });
   const [loading, setLoading] = useState(true);
-  const [forbidden, setForbidden] = useState(false);
+  const [gate, setGate] = useState("");
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(null);
   const [mergeFor, setMergeFor] = useState("");
@@ -120,21 +142,14 @@ export default function AdminApp() {
     if (meta) meta.setAttribute("content", "noindex, nofollow");
     const previousTitle = document.title;
     document.title = "Клиенты — theWAY";
+    const paint = () => applyLaunchTheme(root);
+    paint();
     const telegram = window.Telegram?.WebApp;
     telegram?.ready?.();
     telegram?.expand?.();
-    const theme = telegram?.themeParams || {};
-    const paint = (name, value) => {
-      if (value) root.style.setProperty(name, value);
-    };
-    paint("--tg-bg", theme.bg_color);
-    paint("--tg-text", theme.text_color);
-    paint("--tg-hint", theme.hint_color);
-    paint("--tg-button", theme.button_color);
-    paint("--tg-button-text", theme.button_text_color);
-    paint("--tg-secondary", theme.secondary_bg_color);
-    setInitData(telegram?.initData || "");
+    telegram?.onEvent?.("themeChanged", paint);
     return () => {
+      telegram?.offEvent?.("themeChanged", paint);
       root.classList.remove("admin-open");
       root.lang = previousLang;
       if (meta && previousRobots) meta.setAttribute("content", previousRobots);
@@ -193,24 +208,27 @@ export default function AdminApp() {
   useEffect(() => {
     let cancel = false;
     async function boot() {
-      const telegram = window.Telegram?.WebApp;
-      const data = telegram?.initData || "";
       if (demo) {
         await loadList("", "last", "desc", "");
         return;
       }
+      const telegram = window.Telegram?.WebApp;
+      telegram?.ready?.();
+      telegram?.expand?.();
+      const data = await waitForInitData(readLaunchInitData, 1600);
+      if (cancel) return;
+      applyLaunchTheme(document.documentElement);
+      setInitData(data);
       if (!data) {
-        if (!cancel) {
-          setForbidden(true);
-          setLoading(false);
-        }
+        setGate("missing");
+        setLoading(false);
         return;
       }
       try {
         await loadList("", "last", "desc", data);
       } catch (reason) {
         if (!cancel) {
-          if (reason.code === "forbidden") setForbidden(true);
+          if (GATE[reason.code]) setGate(reason.code);
           else
             setError(ERRORS[reason.code] || "Не удалось загрузить клиентов.");
         }
@@ -350,12 +368,12 @@ export default function AdminApp() {
     }
   }
 
-  if (forbidden) {
+  if (gate) {
     return (
       <main className="admin">
         <section className="admin-gate">
           <h1>Клиенты</h1>
-          <p>Откройте эту страницу из Telegram кнопкой «📒 Клиенты».</p>
+          <p>{GATE[gate] || GATE.missing}</p>
         </section>
       </main>
     );

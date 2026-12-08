@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createHmac } from "node:crypto";
 import { handleAdmin } from "../api/admin.js";
 import { handleWebhook } from "../api/telegram-webhook.js";
+import { adminAppUrl, syncBotCommands } from "./botCommands.js";
+import { dataCheckString } from "./telegramQuery.js";
 import { deliverHistory } from "./historyDelivery.js";
 import { handleStaffCommand } from "./staffCommands.js";
 import {
@@ -81,6 +84,73 @@ test("initData must be signed, fresh, and from the admin or the whitelist", () =
     users: users(),
   });
   assert.equal(stranger.ok, false);
+
+  const privateOwner = resolveAccess({
+    user: { id: "111" },
+    chat: { id: 111, type: "private" },
+    adminChatId: "111",
+    users: {},
+  });
+  assert.equal(privateOwner.role, "admin");
+  assert.equal(privateOwner.userId, "111");
+
+  const otherPerson = resolveAccess({
+    user: { id: 222 },
+    chat: { id: 111, type: "private" },
+    adminChatId: "111",
+    users: {},
+  });
+  assert.equal(otherPerson.ok, false);
+});
+
+test("the HMAC check keeps signature and rejects a bad auth_date", () => {
+  const authDate = String(Math.floor(NOW / 1000));
+  const fields = {
+    auth_date: authDate,
+    query_id: "AAE",
+    signature: "sig-value_12",
+    user: '{"id":111,"username":"ed"}',
+  };
+  const signed = signInitData(fields, TOKEN);
+  const check = dataCheckString(signed);
+  assert.equal(
+    check,
+    [
+      `auth_date=${authDate}`,
+      "query_id=AAE",
+      "signature=sig-value_12",
+      'user={"id":111,"username":"ed"}',
+    ].join("\n"),
+  );
+  assert.equal(check.includes("hash="), false);
+  const secret = createHmac("sha256", "WebAppData").update(TOKEN).digest();
+  const expected = createHmac("sha256", secret).update(check).digest("hex");
+  assert.match(signed, new RegExp(`hash=${expected}$`));
+  const verified = verifyInitData(signed, TOKEN, NOW);
+  assert.equal(verified.ok, true);
+  assert.equal(verified.user.id, 111);
+
+  const tampered = signed.replace("sig-value_12", "sig-value_13");
+  assert.equal(verifyInitData(tampered, TOKEN, NOW).reason, "hash");
+  assert.equal(verifyInitData(signed, "", NOW).reason, "unavailable");
+
+  const future = signInitData(
+    {
+      auth_date: String(Math.floor(NOW / 1000) + 120),
+      user: '{"id":111}',
+    },
+    TOKEN,
+  );
+  assert.equal(verifyInitData(future, TOKEN, NOW).reason, "auth_date");
+
+  const edge = signInitData(
+    {
+      auth_date: String(Math.floor(NOW / 1000) - INIT_DATA_MAX_AGE_SEC),
+      user: '{"id":111}',
+    },
+    TOKEN,
+  );
+  assert.equal(verifyInitData(edge, TOKEN, NOW).ok, true);
 });
 
 function request(method, url, initDataValue, body) {
@@ -128,6 +198,7 @@ test("the admin api lets staff read and change status, and only + may merge", as
     { env, now: () => NOW, repo: repoFor() },
   );
   assert.equal(denied.status, 403);
+  assert.equal((await denied.json()).error, "missing");
 
   const stranger = await handleAdmin(
     request(
@@ -138,6 +209,21 @@ test("the admin api lets staff read and change status, and only + may merge", as
     { env, now: () => NOW, repo: repoFor() },
   );
   assert.equal(stranger.status, 403);
+  assert.equal((await stranger.json()).error, "forbidden");
+
+  const badHash = "ab".repeat(32);
+  const forged = await handleAdmin(
+    request(
+      "GET",
+      "https://www.theway.berlin/api/admin?action=list",
+      `auth_date=${Math.floor(NOW / 1000)}&user=${encodeURIComponent(
+        '{"id":111}',
+      )}&hash=${badHash}`,
+    ),
+    { env, now: () => NOW, repo: repoFor() },
+  );
+  assert.equal(forged.status, 403);
+  assert.equal((await forged.json()).error, "hash");
 
   const repo = repoFor();
   const listed = await handleAdmin(
@@ -206,12 +292,55 @@ test("help and /admin open the mini app for the team only", async () => {
     help.markup.inline_keyboard[0][0].web_app.url,
     "https://www.theway.berlin/admin",
   );
+  assert.equal(adminAppUrl({}), "https://www.theway.berlin/admin");
+  assert.equal(
+    adminAppUrl({ ADMIN_WEBAPP_URL: "https://theway.berlin/admin/" }),
+    "https://www.theway.berlin/admin",
+  );
+  assert.equal(
+    adminAppUrl({
+      ADMIN_WEBAPP_URL: "https://wayberlin3-git-preview.vercel.app/admin/",
+    }),
+    "https://wayberlin3-git-preview.vercel.app/admin",
+  );
+  const apex = await handleStaffCommand({
+    command: { name: "help", arg: "" },
+    isAdmin: true,
+    staff: true,
+    adminUrl: "https://theway.berlin/admin/",
+  });
+  assert.equal(
+    apex.markup.inline_keyboard[0][0].web_app.url,
+    "https://www.theway.berlin/admin",
+  );
   const closed = await handleStaffCommand({
     command: { name: "admin", arg: "" },
     isAdmin: false,
     staff: false,
   });
   assert.equal(closed.silent, true);
+});
+
+test("the chat menu button points at www without a trailing slash", async () => {
+  const calls = [];
+  await syncBotCommands({
+    fetchImpl: async (url, options) => {
+      calls.push({ url, body: JSON.parse(options.body) });
+      return Response.json({ ok: true });
+    },
+    token: "token",
+    adminChatId: "111",
+    users: {},
+    adminUrl: "https://theway.berlin/admin/",
+  });
+  const menu = calls.find((call) => call.body.menu_button?.type === "web_app");
+  assert.match(menu.url, /setChatMenuButton$/);
+  assert.equal(menu.body.chat_id, 111);
+  assert.equal(menu.body.menu_button.text, "Клиенты");
+  assert.equal(
+    menu.body.menu_button.web_app.url,
+    "https://www.theway.berlin/admin",
+  );
 });
 
 test("history without an id lists inquiries, and a second press edits", async () => {

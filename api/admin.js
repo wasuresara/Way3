@@ -22,8 +22,9 @@ async function accessFor(request, deps) {
   const initData = request.headers.get("x-telegram-init-data") || "";
   const now = deps.now ? deps.now() : Date.now();
   const verified = verifyInitData(initData, token, now);
-  if (!verified.ok)
-    return { error: json({ ok: false, error: "forbidden" }, 403) };
+  if (!verified.ok) {
+    return { error: json({ ok: false, error: verified.reason }, 403) };
+  }
   const repo = deps.repo || createNeonRepo(env);
   let users = {};
   if (repo.read) {
@@ -32,6 +33,7 @@ async function accessFor(request, deps) {
   }
   const access = resolveAccess({
     user: verified.user,
+    chat: verified.chat,
     adminChatId: String(env.TELEGRAM_CHAT_ID || "").trim(),
     users,
   });

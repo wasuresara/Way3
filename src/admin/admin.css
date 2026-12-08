@@ -1,6 +1,11 @@
 html.admin-open {
   max-width: none;
-  background: var(--tg-bg, #f3f1ee);
+  color-scheme: light;
+  --fg: var(--tg-theme-text-color, var(--tg-text, #1f1a17));
+  --bg: var(--tg-theme-bg-color, var(--tg-bg, #f3f1ee));
+  --page-edge: var(--bg);
+  background-color: var(--bg);
+  background: var(--bg);
 }
 
 html.admin-open body {
@@ -15,12 +20,15 @@ html.admin-open body::before {
 }
 
 .admin {
-  --bg: var(--tg-bg, #f3f1ee);
-  --text: var(--tg-text, #1f1a17);
-  --hint: var(--tg-hint, #6f675f);
-  --card: var(--tg-secondary, #ffffff);
-  --button: var(--tg-button, #2c6b5a);
-  --button-text: var(--tg-button-text, #ffffff);
+  --bg: var(--tg-theme-bg-color, var(--tg-bg, #f3f1ee));
+  --text: var(--tg-theme-text-color, var(--tg-text, #1f1a17));
+  --hint: var(--tg-theme-hint-color, var(--tg-hint, #6f675f));
+  --card: var(--tg-theme-secondary-bg-color, var(--tg-secondary, #ffffff));
+  --button: var(--tg-theme-button-color, var(--tg-button, #2c6b5a));
+  --button-text: var(
+    --tg-theme-button-text-color,
+    var(--tg-button-text, #ffffff)
+  );
   --line: rgba(31, 26, 23, 0.12);
   box-sizing: border-box;
   min-height: 100vh;
@@ -37,11 +45,13 @@ html.admin-open body::before {
 }
 
 .admin h1,
-.admin h2 {
+.admin h2,
+.admin h3 {
   font-family: Inter, system-ui, sans-serif;
   letter-spacing: 0;
   text-transform: none;
   margin: 0;
+  color: var(--text);
 }
 
 .admin-top {

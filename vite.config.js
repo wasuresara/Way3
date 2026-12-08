@@ -19,6 +19,18 @@ const apiRoutes = {
   "/api/admin": { GET: adminGet, POST: adminPost },
 };
 
+function rewriteAdminPage(req, res, next) {
+  void res;
+  const path = req.url?.split("?")[0];
+  if (path === "/admin" || path === "/admin/") {
+    const query = req.url.includes("?")
+      ? req.url.slice(req.url.indexOf("?"))
+      : "";
+    req.url = `/admin.html${query}`;
+  }
+  next();
+}
+
 function chatApi() {
   const handle = async (req, res, next) => {
     const path = req.url?.split("?")[0];
@@ -72,9 +84,11 @@ function chatApi() {
   return {
     name: "chat-api",
     configureServer(server) {
+      server.middlewares.use(rewriteAdminPage);
       server.middlewares.use(handle);
     },
     configurePreviewServer(server) {
+      server.middlewares.use(rewriteAdminPage);
       server.middlewares.use(handle);
     },
   };
@@ -86,6 +100,12 @@ export default defineConfig({
   base: "/",
   build: {
     assetsInlineLimit: 0, // Disable inlining assets
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, "index.html"),
+        admin: resolve(__dirname, "admin.html"),
+      },
+    },
   },
   resolve: {
     alias: {
