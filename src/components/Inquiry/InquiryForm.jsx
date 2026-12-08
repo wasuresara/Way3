@@ -111,7 +111,7 @@ function errorToast(message) {
   });
 }
 
-function InquiryForm({ language = "de" }) {
+function InquiryForm({ language = "de", besideChat = false }) {
   const navigate = useNavigate();
   const text = t(language, copy);
   const isMobile = useMediaQuery("(max-width: 767px)");
@@ -471,7 +471,7 @@ function InquiryForm({ language = "de" }) {
       </form>
 
       <aside
-        className={`${s.dock} ${showPrice ? s.dockLive : ""} ${inView ? s.dockIn : ""}`}
+        className={`${s.dock} ${showPrice ? s.dockLive : ""} ${inView ? s.dockIn : ""} ${besideChat ? s.besideChat : ""}`}
         aria-live="polite"
       >
         <p className={s.dockLabel}>{text.estimate}</p>

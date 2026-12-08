@@ -5,6 +5,7 @@ import "./index.css";
 import App from "./App.jsx";
 import ThankYou from "./components/ThankYou/ThankYou.jsx";
 import { Analytics } from "@vercel/analytics/react";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 
 const AdminApp = lazy(() => import("./admin/AdminApp.jsx"));
 
@@ -44,6 +45,7 @@ export function LanguageRouter() {
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <Analytics />
+    <SpeedInsights />
     <LanguageRouter />
   </StrictMode>,
 );

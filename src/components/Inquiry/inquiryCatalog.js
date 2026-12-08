@@ -1,7 +1,7 @@
 import { priceSections } from "../Prices/pricesData.js";
 import { pick, t } from "../../i18n.js";
 
-// Hair-length layer for the beta inquiry only. The public price list is unchanged.
+// Hair-length layer for the inquiry form only. The public price list is unchanged.
 // Euro amounts come from pricesData.js. A variant with cents === null is on the
 // form so the salon can fill it in; no amount was invented for it.
 //
