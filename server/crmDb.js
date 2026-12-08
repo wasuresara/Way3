@@ -806,7 +806,7 @@ async function persistBook(sql, before, after) {
           ${client.phoneKey || null},
           ${client.emailKey || null},
           ${client.nameKey || null},
-          ${(client.createdAt || new Date().toISOString())}::timestamptz
+          ${client.createdAt || new Date().toISOString()}::timestamptz
         )
       `;
       await replaceAliases(sql, client.id, client.aliases);

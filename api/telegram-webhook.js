@@ -1,11 +1,17 @@
 /* eslint-env node */
 import {
+  adminAppUrl,
   clearChatCommands,
   invalidateBotCommands,
   syncMenuFromStore,
   unknownCommandText,
 } from "../server/botCommands.js";
-import { historyText } from "../server/historyText.js";
+import { deliverHistory } from "../server/historyDelivery.js";
+import {
+  historyUsageText,
+  recentInquiriesKeyboard,
+  recentInquiriesText,
+} from "../server/historyText.js";
 import { createNeonRepo } from "../server/repo.js";
 import { actorFrom, handleStaffCommand } from "../server/staffCommands.js";
 import { handleCallback } from "../server/telegramActions.js";
@@ -38,8 +44,8 @@ const COPY = {
   already: "Du erhältst gerade keine Anfragen. Mit /start geht es wieder an.",
   store:
     "Die Liste ist noch nicht verbunden. Im Projekt fehlt DATABASE_URL (Neon Postgres).",
-  addUsage: "So geht's: /add @username",
-  removeUsage: "So geht's: /remove @username",
+  addUsage: "Так: /add @username",
+  removeUsage: "Так: /remove @username",
   retry: "Das hat nicht geklappt. Bitte noch einmal versuchen.",
 };
 
@@ -152,7 +158,8 @@ export async function handleWebhook(request, deps = {}) {
     command.name === "delete" ||
     command.name === "clear" ||
     command.name === "grant" ||
-    command.name === "revoke"
+    command.name === "revoke" ||
+    command.name === "admin"
   ) {
     const staff = isAdmin(chatId, env)
       ? true
@@ -174,6 +181,7 @@ export async function handleWebhook(request, deps = {}) {
         plus,
         repo,
         store,
+        adminUrl: adminAppUrl(env),
       });
       if (result?.text) await say(result.text, result.markup);
       if (result?.changed) await syncMenu();
@@ -269,12 +277,25 @@ export async function handleWebhook(request, deps = {}) {
               : `Kette in Ordnung, ${result.count} Ereignisse.`
             : `Kette unterbrochen bei seq ${result.brokenSeq}.`,
         );
+      } else if (!firstToken(command.arg)) {
+        const rows = repo.recentInquiries ? await repo.recentInquiries(8) : [];
+        await say(
+          recentInquiriesText(rows),
+          rows.length ? recentInquiriesKeyboard(rows) : undefined,
+        );
       } else if (!/^[a-f0-9]{8}$/.test(firstToken(command.arg).toLowerCase())) {
-        await say("So geht's: /history <id>");
+        await say(historyUsageText());
       } else {
         const inquiryId = firstToken(command.arg).toLowerCase();
         const events = await repo.history(inquiryId);
-        await say(historyText(inquiryId, events));
+        await deliverHistory({
+          fetchImpl,
+          token: String(env.TELEGRAM_BOT_TOKEN || "").trim(),
+          chatId,
+          inquiryId,
+          events,
+          repo,
+        });
       }
     } catch {
       await say(COPY.retry);

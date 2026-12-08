@@ -3,7 +3,9 @@ import { contactKeys } from "./clients.js";
 import { foldAliases } from "./clients.js";
 
 function byCreated(a, b) {
-  const time = String(a.createdAt || "").localeCompare(String(b.createdAt || ""));
+  const time = String(a.createdAt || "").localeCompare(
+    String(b.createdAt || ""),
+  );
   if (time) return time;
   return String(a.id).localeCompare(String(b.id));
 }
@@ -107,10 +109,14 @@ function dropOwned(profile, owned) {
     skipped.push({ kind: alias.kind, key: alias.key, owner });
     return false;
   });
-  const phone = aliases.find((alias) => alias.kind === "phone" && alias.key === profile.phoneKey)
+  const phone = aliases.find(
+    (alias) => alias.kind === "phone" && alias.key === profile.phoneKey,
+  )
     ? profile
     : null;
-  const email = aliases.find((alias) => alias.kind === "email" && alias.key === profile.emailKey)
+  const email = aliases.find(
+    (alias) => alias.kind === "email" && alias.key === profile.emailKey,
+  )
     ? profile
     : null;
   const nextPhone = phone

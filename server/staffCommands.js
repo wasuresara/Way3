@@ -1,4 +1,4 @@
-import { helpText } from "./botCommands.js";
+import { clientsKeyboard, helpText } from "./botCommands.js";
 import {
   clearPrompt,
   clientCard,
@@ -52,7 +52,18 @@ export async function handleStaffCommand(ctx) {
   const name = command.name;
 
   if (name === "help") {
-    return { text: helpText({ role: roleOf(ctx) }) };
+    const role = roleOf(ctx);
+    const text = helpText({ role });
+    if (role === "public") return { text };
+    return { text, markup: clientsKeyboard(ctx.adminUrl) };
+  }
+
+  if (name === "admin") {
+    if (!isAdmin && !staff) return { silent: true };
+    return {
+      text: "Клиенты theWAY. Кнопка открывает таблицу.",
+      markup: clientsKeyboard(ctx.adminUrl),
+    };
   }
 
   if (name === "grant" || name === "revoke") {
@@ -81,7 +92,7 @@ export async function handleStaffCommand(ctx) {
           text: `@${who || "?"} steht nicht auf der Liste. Zuerst /add.`,
         };
       }
-      return { text: "So geht's: /grant @username" };
+      return { text: "Так: /grant @username" };
     }
     if (status === "revoked") {
       return {
@@ -92,7 +103,7 @@ export async function handleStaffCommand(ctx) {
     if (status === "absent") return { text: `@${who} hatte kein Löschrecht.` };
     if (status === "missing")
       return { text: `@${who || "?"} steht nicht auf der Liste.` };
-    return { text: "So geht's: /revoke @username" };
+    return { text: "Так: /revoke @username" };
   }
 
   if (!["client", "stats", "delete", "clear"].includes(name)) return null;
@@ -125,7 +136,7 @@ export async function handleStaffCommand(ctx) {
 
   if (name === "client") {
     if (!searchable(command.arg)) {
-      return { text: "So geht's: /client <Telefon oder Name>" };
+      return { text: "Так: /client <телефон или имя>" };
     }
     const picked = await oneClient(repo, command.arg.trim());
     if (picked.text) return picked;
@@ -134,7 +145,7 @@ export async function handleStaffCommand(ctx) {
 
   if (name === "delete") {
     if (!searchable(command.arg)) {
-      return { text: "So geht's: /delete <Telefon oder Name>" };
+      return { text: "Так: /delete <телефон или имя>" };
     }
     const picked = await oneClient(repo, command.arg.trim());
     if (picked.text) return picked;
@@ -157,7 +168,7 @@ export async function handleStaffCommand(ctx) {
 
   const inquiryId = firstToken(command.arg).toLowerCase();
   if (!/^[a-f0-9]{8}$/.test(inquiryId)) {
-    return { text: "So geht's: /clear <id>" };
+    return { text: "Так: /clear <id>" };
   }
   if (!repo?.getInquiry || !repo.createPending) return { text: STORE };
   const inquiry = await repo.getInquiry(inquiryId);

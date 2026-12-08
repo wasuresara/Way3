@@ -22,7 +22,8 @@ async function accessFor(request, deps) {
   const initData = request.headers.get("x-telegram-init-data") || "";
   const now = deps.now ? deps.now() : Date.now();
   const verified = verifyInitData(initData, token, now);
-  if (!verified.ok) return { error: json({ ok: false, error: "forbidden" }, 403) };
+  if (!verified.ok)
+    return { error: json({ ok: false, error: "forbidden" }, 403) };
   const repo = deps.repo || createNeonRepo(env);
   let users = {};
   if (repo.read) {
@@ -34,12 +35,14 @@ async function accessFor(request, deps) {
     adminChatId: String(env.TELEGRAM_CHAT_ID || "").trim(),
     users,
   });
-  if (!access.ok) return { error: json({ ok: false, error: "forbidden" }, 403) };
+  if (!access.ok)
+    return { error: json({ ok: false, error: "forbidden" }, 403) };
   return { access, repo, env };
 }
 
 function sortOf(value) {
-  if (value === "inquiries" || value === "booked" || value === "last") return value;
+  if (value === "inquiries" || value === "booked" || value === "last")
+    return value;
   return "last";
 }
 
@@ -94,14 +97,16 @@ export async function handleAdmin(request, deps = {}) {
     return json({ ok: false, error: "unknown" }, 400);
   }
 
-  if (request.method !== "POST") return json({ ok: false, error: "method" }, 405);
+  if (request.method !== "POST")
+    return json({ ok: false, error: "method" }, 405);
   let raw = "";
   try {
     raw = await request.text();
   } catch {
     return json({ ok: false, error: "bad_request" }, 400);
   }
-  if (raw.length > MAX_BODY) return json({ ok: false, error: "too_large" }, 413);
+  if (raw.length > MAX_BODY)
+    return json({ ok: false, error: "too_large" }, 413);
   let body;
   try {
     body = JSON.parse(raw || "{}");
@@ -112,13 +117,24 @@ export async function handleAdmin(request, deps = {}) {
 
   if (action === "status") {
     const status = canonicalStatus(body.status);
-    if (!status || !repo.setStatus) return json({ ok: false, error: "bad_request" }, 400);
-    const saved = await repo.setStatus(String(body.inquiryId || ""), status, access.actor, at);
+    if (!status || !repo.setStatus)
+      return json({ ok: false, error: "bad_request" }, 400);
+    const saved = await repo.setStatus(
+      String(body.inquiryId || ""),
+      status,
+      access.actor,
+      at,
+    );
     if (!saved) return json({ ok: false, error: "missing" }, 404);
     return json({ ok: true, inquiryId: saved, status });
   }
 
-  if (action === "merge" || action === "split" || action === "delete" || action === "clear") {
+  if (
+    action === "merge" ||
+    action === "split" ||
+    action === "delete" ||
+    action === "clear"
+  ) {
     if (!access.canDelete) return json({ ok: false, error: "forbidden" }, 403);
   } else {
     return json({ ok: false, error: "unknown" }, 400);
@@ -132,27 +148,44 @@ export async function handleAdmin(request, deps = {}) {
       access.actor,
       at,
     );
-    if (!result?.ok) return json({ ok: false, error: result?.error || "missing" }, 400);
+    if (!result?.ok)
+      return json({ ok: false, error: result?.error || "missing" }, 400);
     return json(result);
   }
 
   if (action === "split") {
     if (!repo.splitClient) return json({ ok: false, error: "store" }, 503);
-    const ids = Array.isArray(body.inquiryIds) ? body.inquiryIds.map(String) : [];
-    const result = await repo.splitClient(String(body.clientId || ""), ids, access.actor, at);
-    if (!result?.ok) return json({ ok: false, error: result?.error || "missing" }, 400);
+    const ids = Array.isArray(body.inquiryIds)
+      ? body.inquiryIds.map(String)
+      : [];
+    const result = await repo.splitClient(
+      String(body.clientId || ""),
+      ids,
+      access.actor,
+      at,
+    );
+    if (!result?.ok)
+      return json({ ok: false, error: result?.error || "missing" }, 400);
     return json(result);
   }
 
   if (action === "delete") {
     if (!repo.eraseClient) return json({ ok: false, error: "store" }, 503);
-    const result = await repo.eraseClient(String(body.clientId || ""), access.actor, at);
+    const result = await repo.eraseClient(
+      String(body.clientId || ""),
+      access.actor,
+      at,
+    );
     if (!result) return json({ ok: false, error: "missing" }, 404);
     return json({ ok: true, clientId: result.clientId });
   }
 
   if (!repo.clearInquiry) return json({ ok: false, error: "store" }, 503);
-  const result = await repo.clearInquiry(String(body.inquiryId || ""), access.actor, at);
+  const result = await repo.clearInquiry(
+    String(body.inquiryId || ""),
+    access.actor,
+    at,
+  );
   if (!result) return json({ ok: false, error: "missing" }, 404);
   return json({ ok: true, inquiryId: result.inquiryId });
 }

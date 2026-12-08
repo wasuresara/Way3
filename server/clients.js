@@ -119,7 +119,9 @@ export function matchClient(candidates, incoming) {
 
   let phoneClient = null;
   if (incoming.phoneKey) {
-    const exact = pool.filter((client) => exactPhone(client, incoming.phoneKey));
+    const exact = pool.filter((client) =>
+      exactPhone(client, incoming.phoneKey),
+    );
     exact.sort(byAge);
     if (exact.length) phoneClient = exact[0];
     else {
@@ -139,7 +141,9 @@ export function matchClient(candidates, incoming) {
   let emailVia = "email";
   if (emailHits.length === 1) emailClient = emailHits[0];
   else if (emailHits.length > 1) {
-    const named = emailHits.filter((client) => sameStrongName(client, incoming));
+    const named = emailHits.filter((client) =>
+      sameStrongName(client, incoming),
+    );
     if (named.length === 1) {
       emailClient = named[0];
       emailVia = "name-email";
@@ -183,7 +187,12 @@ export function aliasRowsFromRecord(record, seenAt) {
   const at = seenAt || "";
   const rows = [];
   if (keys.nameKey && keys.name) {
-    rows.push({ kind: "name", key: keys.nameKey, value: keys.name, seenAt: at });
+    rows.push({
+      kind: "name",
+      key: keys.nameKey,
+      value: keys.name,
+      seenAt: at,
+    });
   }
   if (keys.phoneKey && keys.phone) {
     rows.push({

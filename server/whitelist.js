@@ -36,7 +36,7 @@ export function parseWhitelist(text) {
 }
 
 const COMMAND_NAMES =
-  "start|stop|add|remove|list|history|verify|help|client|stats|grant|revoke|delete|clear";
+  "start|stop|add|remove|list|history|verify|help|client|stats|grant|revoke|delete|clear|admin";
 
 export function parseCommand(text) {
   const match = new RegExp(

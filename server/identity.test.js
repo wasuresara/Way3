@@ -115,11 +115,16 @@ test("phone wins when email belongs to another client, and they are not merged",
     otherClientId: "b",
   });
 
-  const planned = planAlternates(anna, contactKeys({
-    name: "Anya",
-    phone: "+491701112233",
-    email: "marta@example.com",
-  }), "2026-07-01T00:00:00.000Z", { skipEmail: true });
+  const planned = planAlternates(
+    anna,
+    contactKeys({
+      name: "Anya",
+      phone: "+491701112233",
+      email: "marta@example.com",
+    }),
+    "2026-07-01T00:00:00.000Z",
+    { skipEmail: true },
+  );
   assert.equal(
     planned.some((row) => row.key === "marta@example.com"),
     false,
