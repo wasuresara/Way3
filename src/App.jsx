@@ -7,7 +7,6 @@ import Highlights from "./components/Highlights/Highlights";
 import About2 from "./components/About2/About2";
 import Links from "./components/Links/Links";
 import Footer from "./components/Footer/Footer";
-import LinksModal from "./components/LinksModal/LinksModal";
 import InquiryForm from "./components/Inquiry/InquiryForm";
 import Staff from "./components/Staff/Staff";
 import Prices from "./components/Prices/Prices";
@@ -15,7 +14,7 @@ import Karriere from "./components/Karriere/Karriere";
 import Chat from "./components/Chat/Chat";
 import { t } from "./i18n";
 import { useMediaQuery } from "./hooks/useMediaQuery";
-import { SpeedInsights } from "@vercel/speed-insights/next"
+
 const LANGUAGES = [
   { code: "de", label: "DE" },
   { code: "en", label: "EN" },
@@ -23,7 +22,7 @@ const LANGUAGES = [
   { code: "ru", label: "РУ", fullName: "Русский" },
   { code: "pl", label: "PL", fullName: "Polski" },
 ];
-<SpeedInsights/>
+
 const NAV_ITEMS = [
   {
     id: "home",
@@ -258,16 +257,14 @@ function App({ language: routeLanguage = "de", beta = false }) {
     }, 2500);
   };
 
-  const navItems = beta
-    ? [
-        NAV_ITEMS[0],
-        NAV_ITEMS.find((item) => item.id === "team"),
-        NAV_ITEMS.find((item) => item.id === "prices"),
-        ...NAV_ITEMS.filter(
-          (item) => !["home", "team", "prices"].includes(item.id),
-        ),
-      ]
-    : NAV_ITEMS;
+  const navItems = [
+    NAV_ITEMS[0],
+    NAV_ITEMS.find((item) => item.id === "team"),
+    NAV_ITEMS.find((item) => item.id === "prices"),
+    ...NAV_ITEMS.filter(
+      (item) => !["home", "team", "prices"].includes(item.id),
+    ),
+  ];
 
   return (
     <div>
@@ -326,33 +323,19 @@ function App({ language: routeLanguage = "de", beta = false }) {
 
       <div className="Wrapper">
         <About language={language} />
-        <Links
-          language={language}
-          scrollToSection={scrollToSection}
-          beta={beta}
-        />
+        <Links language={language} scrollToSection={scrollToSection} />
         <Highlights language={language} />
-        {beta && <Staff language={language} gallery />}
-        {beta && <section className="SpaceSection"></section>}
+        <Staff language={language} gallery />
+        <section className="SpaceSection"></section>
         <Prices language={language} scrollToSection={scrollToSection} />
         <section className="SpaceSection"></section>
-        {!beta && <Staff language={language} />}
-        {!beta && <section className="SpaceSection"></section>}
         <About2 language={language} />
-        <Links
-          language={language}
-          scrollToSection={scrollToSection}
-          beta={beta}
-        />
-        {beta ? (
-          <InquiryForm language={language} />
-        ) : (
-          <LinksModal language={language} />
-        )}
+        <Links language={language} scrollToSection={scrollToSection} />
+        <InquiryForm language={language} besideChat={beta} />
         <Toaster position="bottom-center" reverseOrder={false} />
         <section className="SpaceSection"></section>
         <Karriere language={language} />
-        <Footer />
+        <Footer publicBeta={!beta} />
         {beta && <Chat language={language} />}
       </div>
     </div>

@@ -17,7 +17,7 @@ const links = [
   },
 ];
 
-function Links({ language, scrollToSection, beta = false }) {
+function Links({ language, scrollToSection }) {
   const inquiryLabel = t(language, {
     de: "Anfrage stellen",
     en: "Make a request",
@@ -36,8 +36,8 @@ function Links({ language, scrollToSection, beta = false }) {
           scrollToSection("linksModal");
         }}
       >
-        {beta && <span className={s.glint} aria-hidden="true" />}
-        {beta ? <span>{inquiryLabel}</span> : inquiryLabel}
+        <span className={s.glint} aria-hidden="true" />
+        <span>{inquiryLabel}</span>
       </a>
       {links.map((link) => (
         <a

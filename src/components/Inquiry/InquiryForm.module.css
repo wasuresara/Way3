@@ -253,9 +253,13 @@
     position: fixed;
     z-index: 90;
     left: 12px;
-    right: 84px;
+    right: 12px;
     bottom: calc(12px + env(safe-area-inset-bottom));
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  }
+
+  .dockLive.dockIn.besideChat {
+    right: 84px;
   }
 }
 
