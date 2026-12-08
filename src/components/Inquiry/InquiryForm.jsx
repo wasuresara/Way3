@@ -172,11 +172,6 @@ function InquiryForm({ language = "de" }) {
   const [phone, setPhone] = useState("");
   const [hpField, setHpField] = useState("");
   const [sending, setSending] = useState(false);
-  const [revealed, setRevealed] = useState({
-    name: false,
-    email: false,
-    phone: false,
-  });
   const [issues, setIssues] = useState({
     name: false,
     email: false,
@@ -198,7 +193,6 @@ function InquiryForm({ language = "de" }) {
     [selected, lengthId, language],
   );
   const needsLength = selected.some((id) => serviceNeedsLength(id));
-  const contactOpen = revealed.name || revealed.email || revealed.phone;
   const lengthItem = HAIR_LENGTHS.find((item) => item.id === lengthId);
   const lengthText = lengthItem ? t(language, lengthItem.label) : "";
   const wishParts = [formatWishDate(date, language), time].filter(Boolean);
@@ -278,11 +272,6 @@ function InquiryForm({ language = "de" }) {
     if (sending) return;
     const gate = contactGate(name, email, phone);
     if (gate.blocked) {
-      setRevealed((current) => ({
-        name: current.name || gate.name,
-        email: current.email || gate.contactProblem,
-        phone: current.phone || gate.contactProblem,
-      }));
       setIssues({
         name: gate.name,
         email: gate.email,
@@ -337,18 +326,18 @@ function InquiryForm({ language = "de" }) {
 
         <fieldset className={s.group}>
           <legend className={formStyles.label1}>{text.category}</legend>
-          <div className={s.services}>
+          <div className={s.typeGrid}>
             {categories().map((item) => {
               const pressed = category === item.key;
               return (
                 <button
                   key={item.key}
                   type="button"
-                  className={`${formStyles.buttonMain} ${s.serviceBtn}${pressed ? ` ${s.pressed}` : ""}`}
+                  className={`${formStyles.buttonMain} ${s.typeBtn}${pressed ? ` ${s.pressed}` : ""}`}
                   aria-pressed={pressed}
                   onClick={() => setCategory(item.key)}
                 >
-                  <span className={s.name}>{t(language, item.title)}</span>
+                  <span className={s.typeLabel}>{t(language, item.title)}</span>
                 </button>
               );
             })}
@@ -537,109 +526,94 @@ function InquiryForm({ language = "de" }) {
           <p className={s.dockNote}>{text.wish}</p>
         </div>
 
-        <div className={`${s.drawer} ${contactOpen ? s.drawerOpen : ""}`}>
-          <div className={s.drawerInner}>
-            <div
-              className={s.drawerFields}
-              inert={contactOpen ? undefined : true}
-            >
-              <p className={s.hint}>{text.contactNeed}</p>
-              {revealed.name && (
-                <div
-                  className={`${formStyles.Forms} ${issues.name ? s.missing : ""}`}
-                >
-                  <label className={formStyles.label1} htmlFor="inquiry-name">
-                    {text.name}
-                  </label>
-                  <input
-                    id="inquiry-name"
-                    ref={nameRef}
-                    type="text"
-                    name="name"
-                    autoComplete="name"
-                    aria-invalid={issues.name || undefined}
-                    aria-describedby={
-                      issues.name ? "inquiry-name-hint" : undefined
-                    }
-                    value={name}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setName(value);
-                      relaxIssues(value, email, phone);
-                    }}
-                  />
-                  {issues.name && (
-                    <p className={s.alert} id="inquiry-name-hint" role="alert">
-                      {text.nameError}
-                    </p>
-                  )}
-                </div>
-              )}
-              {revealed.email && (
-                <div
-                  className={`${formStyles.Forms} ${issues.email ? s.missing : ""}`}
-                >
-                  <label className={formStyles.label1} htmlFor="inquiry-email">
-                    {text.email}
-                  </label>
-                  <input
-                    id="inquiry-email"
-                    ref={emailRef}
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    inputMode="email"
-                    aria-invalid={issues.email || undefined}
-                    aria-describedby={
-                      issues.email || issues.phone
-                        ? "inquiry-contact-hint"
-                        : undefined
-                    }
-                    value={email}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setEmail(value);
-                      relaxIssues(name, value, phone);
-                    }}
-                  />
-                </div>
-              )}
-              {revealed.phone && (
-                <div
-                  className={`${formStyles.Forms} ${issues.phone ? s.missing : ""}`}
-                >
-                  <label className={formStyles.label1} htmlFor="inquiry-phone">
-                    {text.phone}
-                  </label>
-                  <input
-                    id="inquiry-phone"
-                    ref={phoneRef}
-                    type="tel"
-                    name="phone"
-                    autoComplete="tel"
-                    inputMode="tel"
-                    aria-invalid={issues.phone || undefined}
-                    aria-describedby={
-                      issues.email || issues.phone
-                        ? "inquiry-contact-hint"
-                        : undefined
-                    }
-                    value={phone}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      setPhone(value);
-                      relaxIssues(name, email, value);
-                    }}
-                  />
-                </div>
-              )}
-              {(issues.email || issues.phone) && (
-                <p className={s.alert} id="inquiry-contact-hint" role="alert">
-                  {text.contactError}
-                </p>
-              )}
-            </div>
+        <div className={s.contact}>
+          <p className={s.hint}>{text.contactNeed}</p>
+          <div
+            className={`${formStyles.Forms} ${issues.name ? s.missing : ""}`}
+          >
+            <label className={formStyles.label1} htmlFor="inquiry-name">
+              {text.name}
+            </label>
+            <input
+              id="inquiry-name"
+              ref={nameRef}
+              type="text"
+              name="name"
+              autoComplete="name"
+              aria-invalid={issues.name || undefined}
+              aria-describedby={issues.name ? "inquiry-name-hint" : undefined}
+              value={name}
+              onChange={(event) => {
+                const value = event.target.value;
+                setName(value);
+                relaxIssues(value, email, phone);
+              }}
+            />
+            {issues.name && (
+              <p className={s.alert} id="inquiry-name-hint" role="alert">
+                {text.nameError}
+              </p>
+            )}
           </div>
+          <div
+            className={`${formStyles.Forms} ${issues.email ? s.missing : ""}`}
+          >
+            <label className={formStyles.label1} htmlFor="inquiry-email">
+              {text.email}
+            </label>
+            <input
+              id="inquiry-email"
+              ref={emailRef}
+              type="email"
+              name="email"
+              autoComplete="email"
+              inputMode="email"
+              aria-invalid={issues.email || undefined}
+              aria-describedby={
+                issues.email || issues.phone
+                  ? "inquiry-contact-hint"
+                  : undefined
+              }
+              value={email}
+              onChange={(event) => {
+                const value = event.target.value;
+                setEmail(value);
+                relaxIssues(name, value, phone);
+              }}
+            />
+          </div>
+          <div
+            className={`${formStyles.Forms} ${issues.phone ? s.missing : ""}`}
+          >
+            <label className={formStyles.label1} htmlFor="inquiry-phone">
+              {text.phone}
+            </label>
+            <input
+              id="inquiry-phone"
+              ref={phoneRef}
+              type="tel"
+              name="phone"
+              autoComplete="tel"
+              inputMode="tel"
+              aria-invalid={issues.phone || undefined}
+              aria-describedby={
+                issues.email || issues.phone
+                  ? "inquiry-contact-hint"
+                  : undefined
+              }
+              value={phone}
+              onChange={(event) => {
+                const value = event.target.value;
+                setPhone(value);
+                relaxIssues(name, email, value);
+              }}
+            />
+          </div>
+          {(issues.email || issues.phone) && (
+            <p className={s.alert} id="inquiry-contact-hint" role="alert">
+              {text.contactError}
+            </p>
+          )}
         </div>
 
         <p className={s.hint}>{text.privacy}</p>
