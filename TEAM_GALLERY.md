@@ -14,6 +14,6 @@ works: [
 ],
 ```
 
-3. On `/beta`, the card opens a horizontal strip. Visitors swipe or drag through it. No site rebuild is required for files in `public/`, but the `works` list is in source, so that edit does need a deploy.
+3. On the site, the card opens a horizontal strip. Visitors swipe or drag through it. No site rebuild is required for files in `public/`, but the `works` list is in source, so that edit does need a deploy.
 
 Leave `works: []` if that person has no photos yet.

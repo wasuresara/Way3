@@ -1,7 +1,14 @@
 import s from "./About.module.css";
-import photo from "./IMG_3774.jpg";
 import { t } from "../../i18n";
 import { SALON } from "../../salonFacts";
+
+const heroAlt = {
+  de: "Das Team von theWAY",
+  en: "The theWAY team",
+  uk: "Команда theWAY",
+  ru: "Команда theWAY",
+  pl: "Zespół theWAY",
+};
 
 function About({ language = "de" }) {
   return (
@@ -38,13 +45,23 @@ function About({ language = "de" }) {
           pl: "Każdy z nas idzie własną drogą — swoim osobistym Way. My, zespół salonu theWAY, postanowiliśmy iść nią nie tylko dla siebie, ale też dać innym odrobinę szczęścia na ich drodze.",
         })}
       </p>
-      <img
-        src={photo}
-        alt="theWAY Berlin"
-        className={s.WelcomeGif}
-        fetchPriority="high"
-        decoding="async"
-      />
+      <picture className={s.heroPhoto}>
+        <source
+          type="image/webp"
+          srcSet="/team/team-group-800.webp 800w, /team/team-group-1536.webp 1536w"
+          sizes="(max-width: 767px) 100vw, 880px"
+        />
+        <img
+          src="/team/team-group-1536.jpg"
+          srcSet="/team/team-group-800.jpg 800w, /team/team-group-1536.jpg 1536w"
+          sizes="(max-width: 767px) 100vw, 880px"
+          width={1536}
+          height={880}
+          alt={t(language, heroAlt)}
+          fetchPriority="high"
+          decoding="async"
+        />
+      </picture>
       <p className={s.text2}>{t(language, SALON.hours)}</p>
     </div>
   );

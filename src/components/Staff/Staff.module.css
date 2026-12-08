@@ -413,21 +413,6 @@
   letter-spacing: 0.04em;
 }
 
-.groupPhoto {
-  display: block;
-  width: 100%;
-  margin: 0 0 18px;
-}
-
-.groupPhoto img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1536 / 880;
-  border-radius: 16px;
-  object-fit: cover;
-}
-
 .textSection {
   display: flex;
   flex-direction: column;
