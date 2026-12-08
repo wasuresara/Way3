@@ -142,6 +142,15 @@ export const COMMANDS = [
     summary:
       "Prüft die Hash-Kette. Nach einer Löschung bleibt der Hash, der Text ist weg.",
   },
+  {
+    name: "purge",
+    group: "dev",
+    audience: "admin",
+    menu: "Очистить базу клиентов",
+    summary:
+      "Удаляет всех клиентов, заявки и журнал. Белый список и права + остаются. Нужно подтверждение.",
+    access: "Только администратор.",
+  },
 ];
 
 const PUBLIC_HELP = [
@@ -154,6 +163,7 @@ const PUBLIC_HELP = [
 ].join("\n");
 
 function accessNote(command) {
+  if (command.access) return ` ${command.access}`;
   if (command.audience === "admin") return " Nur der Admin-Chat.";
   if (command.audience === "plus") return " Nur mit +.";
   return "";
@@ -338,7 +348,7 @@ export function commandSnapshot(adminChatId, users, adminUrl = ADMIN_APP_URL) {
     }))
     .sort((a, b) => a.chatId.localeCompare(b.chatId));
   return JSON.stringify({
-    v: 3,
+    v: 4,
     adminUrl: canonicalAdminUrl(adminUrl),
     adminChatId: String(adminChatId || ""),
     staff,

@@ -12,6 +12,7 @@ import {
   recentInquiriesKeyboard,
   recentInquiriesText,
 } from "../server/historyText.js";
+import { handlePurgeCommand } from "../server/purge.js";
 import { createNeonRepo } from "../server/repo.js";
 import { actorFrom, handleStaffCommand } from "../server/staffCommands.js";
 import { handleCallback } from "../server/telegramActions.js";
@@ -148,6 +149,23 @@ export async function handleWebhook(request, deps = {}) {
       await say(unknownCommandText());
     }
     await syncMenu();
+    return json({ ok: true }, 200);
+  }
+
+  if (command.name === "purge") {
+    try {
+      const result = await handlePurgeCommand({
+        chatId,
+        fromId: message.from?.id,
+        env,
+        repo,
+        actor: actorFrom(message.from),
+        now: deps.now,
+      });
+      if (result?.text) await say(result.text, result.markup);
+    } catch {
+      await say("Не получилось подготовить очистку. Данные не изменены.");
+    }
     return json({ ok: true }, 200);
   }
 
