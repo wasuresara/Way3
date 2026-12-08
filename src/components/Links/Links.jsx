@@ -1,6 +1,10 @@
 import s from "./Links.module.css";
 import { t } from "../../i18n";
-import { SALON } from "../../salonFacts";
+import {
+  INQUIRY_LABEL,
+  SALON,
+  TREATWELL_BOOKING_ENABLED,
+} from "../../salonFacts";
 
 const links = [
   {
@@ -11,20 +15,18 @@ const links = [
     href: "https://maps.app.goo.gl/rhiztmrSESHvT2rU6",
     label: "Google Maps",
   },
-  {
-    href: SALON.treatwell,
-    label: "Treatwell",
-  },
+  ...(TREATWELL_BOOKING_ENABLED
+    ? [
+        {
+          href: SALON.treatwell,
+          label: "Treatwell",
+        },
+      ]
+    : []),
 ];
 
 function Links({ language, scrollToSection }) {
-  const inquiryLabel = t(language, {
-    de: "Anfrage stellen",
-    en: "Make a request",
-    uk: "Залишити запит",
-    ru: "Оставить заявку",
-    pl: "Zostaw zapytanie",
-  });
+  const inquiryLabel = t(language, INQUIRY_LABEL);
 
   return (
     <div className={s.linksWrapper}>
