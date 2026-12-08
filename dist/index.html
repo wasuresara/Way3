@@ -2,6 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      (function () {
+        var hash = "";
+        var search = "";
+        var path = "/";
+        try {
+          hash = String(location.hash || "");
+          search = String(location.search || "");
+          path = String(location.pathname || "").replace(/\/+$/, "") || "/";
+        } catch (e) {}
+        window.__tgLaunch = { hash: hash, search: search };
+        if (
+          path === "/admin" ||
+          hash.indexOf("tgWebAppData=") !== -1 ||
+          search.indexOf("tgWebAppData=") !== -1
+        ) {
+          document.documentElement.classList.add("admin-open");
+          document.write(
+            '<script src="https://telegram.org/js/telegram-web-app.js"></' +
+              "script>",
+          );
+        }
+      })();
+    </script>
     <link rel="icon" type="image/x-icon" href="/logoABV.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f6eef2" media="(prefers-color-scheme: light)" />
@@ -91,8 +115,10 @@
       gtag('set', 'ads_data_redaction', true);
       gtag('set', 'url_passthrough', true);
     </script>
-    <script type="module" crossorigin src="/assets/index-_NrZdY64.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-w4avMKW4.css">
+    <script type="module" crossorigin src="/assets/main-B0xlRk-r.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/index-BBskSiF9.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-D75LtS11.css">
+    <link rel="stylesheet" crossorigin href="/assets/main-CPvq_gaw.css">
   </head>
 
   <body>

@@ -142,6 +142,15 @@ export const COMMANDS = [
     summary:
       "Prüft die Hash-Kette. Nach einer Löschung bleibt der Hash, der Text ist weg.",
   },
+  {
+    name: "purge",
+    group: "dev",
+    audience: "admin",
+    menu: "Очистить базу клиентов",
+    summary:
+      "Удаляет всех клиентов, заявки и журнал. Белый список и права + остаются. Нужно подтверждение.",
+    access: "Только администратор.",
+  },
 ];
 
 const PUBLIC_HELP = [
@@ -154,6 +163,7 @@ const PUBLIC_HELP = [
 ].join("\n");
 
 function accessNote(command) {
+  if (command.access) return ` ${command.access}`;
   if (command.audience === "admin") return " Nur der Admin-Chat.";
   if (command.audience === "plus") return " Nur mit +.";
   return "";
@@ -184,15 +194,34 @@ export function unknownCommandText() {
 
 export const ADMIN_APP_URL = "https://www.theway.berlin/admin";
 
+export function canonicalAdminUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return ADMIN_APP_URL;
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    return ADMIN_APP_URL;
+  }
+  if (url.protocol !== "https:") return ADMIN_APP_URL;
+  const host = url.hostname.toLowerCase();
+  if (host === "theway.berlin" || host === "www.theway.berlin") {
+    return ADMIN_APP_URL;
+  }
+  const path = url.pathname.replace(/\/+$/, "") || "/admin";
+  return `https://${url.host}${path}`;
+}
+
 export function adminAppUrl(env) {
   const raw = String(env?.ADMIN_WEBAPP_URL || ADMIN_APP_URL).trim();
-  return raw.replace(/\/$/, "");
+  return canonicalAdminUrl(raw);
 }
 
 export function clientsKeyboard(url) {
   if (!url) return undefined;
+  const target = canonicalAdminUrl(url);
   return {
-    inline_keyboard: [[{ text: "📒 Клиенты", web_app: { url } }]],
+    inline_keyboard: [[{ text: "📒 Клиенты", web_app: { url: target } }]],
   };
 }
 
@@ -259,6 +288,7 @@ export async function syncBotCommands({
   adminUrl = ADMIN_APP_URL,
 }) {
   if (!token || !fetchImpl) return;
+  const url = canonicalAdminUrl(adminUrl);
   await telegram(fetchImpl, token, "setMyCommands", {
     commands: menuCommands({ role: "public" }),
     scope: { type: "default" },
@@ -273,7 +303,7 @@ export async function syncBotCommands({
       commands: menuCommands({ role: "admin" }),
       scope: chatScope(adminChatId),
     });
-    await setMenuButton(fetchImpl, token, adminChatId, adminUrl);
+    await setMenuButton(fetchImpl, token, adminChatId, url);
   }
   for (const user of Object.values(users || {})) {
     if (!user?.chatId) continue;
@@ -291,7 +321,7 @@ export async function syncBotCommands({
       commands: menuCommands({ role: "staff", canDelete: user.canDelete }),
       scope: chatScope(chatId),
     });
-    await setMenuButton(fetchImpl, token, chatId, adminUrl);
+    await setMenuButton(fetchImpl, token, chatId, url);
   }
 }
 
@@ -309,7 +339,7 @@ export function invalidateBotCommands() {
   cacheKey = "";
 }
 
-export function commandSnapshot(adminChatId, users) {
+export function commandSnapshot(adminChatId, users, adminUrl = ADMIN_APP_URL) {
   const staff = Object.values(users || {})
     .map((user) => ({
       chatId: user?.chatId ? String(user.chatId) : "",
@@ -318,16 +348,18 @@ export function commandSnapshot(adminChatId, users) {
     }))
     .sort((a, b) => a.chatId.localeCompare(b.chatId));
   return JSON.stringify({
-    v: 2,
+    v: 4,
+    adminUrl: canonicalAdminUrl(adminUrl),
     adminChatId: String(adminChatId || ""),
     staff,
   });
 }
 
 export async function ensureBotCommands(opts) {
-  const key = commandSnapshot(opts.adminChatId, opts.users);
+  const adminUrl = canonicalAdminUrl(opts.adminUrl || ADMIN_APP_URL);
+  const key = commandSnapshot(opts.adminChatId, opts.users, adminUrl);
   if (key === cacheKey) return;
-  await syncBotCommands(opts);
+  await syncBotCommands({ ...opts, adminUrl });
   cacheKey = key;
 }
 
@@ -341,5 +373,6 @@ export async function syncMenuFromStore({ fetchImpl, env, store }) {
     token,
     adminChatId: String(env.TELEGRAM_CHAT_ID || "").trim(),
     users: data.users,
+    adminUrl: adminAppUrl(env),
   });
 }

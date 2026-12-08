@@ -12,6 +12,7 @@ import {
   strongName,
 } from "./clients.js";
 import { ALIAS_SCHEMA, CRM_SCHEMA, VISIT_SQL } from "./crmSchema.js";
+import { purgeTransactionSql } from "./purge.js";
 
 function mapCandidate(row) {
   return {
@@ -602,13 +603,92 @@ export async function clearInquiryRecord(
   return { inquiryId, clientId, messages };
 }
 
-export async function insertPending(sql, { kind, targetId, actor, chatId }) {
-  const id = randomBytes(4).toString("hex");
+export async function insertPending(
+  sql,
+  { kind, targetId, actor, chatId, id },
+) {
+  const token = id || randomBytes(4).toString("hex");
   await sql`
     INSERT INTO pending_actions (id, kind, target_id, actor, chat_id)
-    VALUES (${id}, ${kind}, ${targetId}, ${actor}, ${String(chatId)})
+    VALUES (${token}, ${kind}, ${targetId}, ${actor}, ${String(chatId)})
   `;
-  return id;
+  return token;
+}
+
+export async function countOperationalRows(sql) {
+  const rows = await sql`
+    SELECT
+      (SELECT COUNT(*)::int FROM clients) AS clients,
+      (SELECT COUNT(*)::int FROM inquiries) AS inquiries,
+      (SELECT COUNT(*)::int FROM inquiry_events) AS history
+  `;
+  const row = rows[0] || {};
+  return {
+    clients: Number(row.clients) || 0,
+    inquiries: Number(row.inquiries) || 0,
+    history: Number(row.history) || 0,
+  };
+}
+
+export async function savePurgeNonce(sql, { nonce, chatId, actor }) {
+  await sql`
+    DELETE FROM pending_actions
+    WHERE kind = 'purge' AND created_at < now() - interval '5 minutes'
+  `;
+  await insertPending(sql, {
+    id: nonce,
+    kind: "purge",
+    targetId: "all",
+    actor: actor || "admin",
+    chatId,
+  });
+  return true;
+}
+
+export async function cancelPurgeNonce(sql, nonce, chatId) {
+  const rows = await sql`
+    DELETE FROM pending_actions
+    WHERE id = ${nonce}
+      AND kind = 'purge'
+      AND chat_id = ${String(chatId)}
+    RETURNING id
+  `;
+  return rows.length > 0;
+}
+
+function claimExpired(error) {
+  return String(error?.message || "").includes("purge_expired");
+}
+
+// One transaction: count the rows, then claim the nonce and truncate.
+// A failed claim raises inside the statement, so Postgres rolls the
+// truncate back with it. The error text is not forwarded anywhere.
+export async function purgeOperationalData(sql, { nonce, chatId }) {
+  const statement = purgeTransactionSql({ nonce, chatId });
+  if (!statement) return { ok: false, reason: "invalid" };
+  try {
+    const results = await sql.transaction((txn) => [
+      txn`
+        SELECT
+          (SELECT COUNT(*)::int FROM clients) AS clients,
+          (SELECT COUNT(*)::int FROM inquiries) AS inquiries,
+          (SELECT COUNT(*)::int FROM inquiry_events) AS history
+      `,
+      txn.query(statement),
+    ]);
+    const row = results?.[0]?.[0] || {};
+    return {
+      ok: true,
+      counts: {
+        clients: Number(row.clients) || 0,
+        inquiries: Number(row.inquiries) || 0,
+        history: Number(row.history) || 0,
+      },
+    };
+  } catch (error) {
+    if (claimExpired(error)) return { ok: false, reason: "expired" };
+    return { ok: false, reason: "failed" };
+  }
 }
 
 export async function takePending(sql, id, chatId) {
