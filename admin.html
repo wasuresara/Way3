@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru" class="admin-open">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f3f1ee" />
+    <title>Клиенты — theWAY</title>
+    <script>
+      (function () {
+        var hash = "";
+        var search = "";
+        try {
+          hash = String(location.hash || "");
+          search = String(location.search || "");
+        } catch (e) {}
+        window.__tgLaunch = { hash: hash, search: search };
+        document.documentElement.classList.add("admin-open");
+      })();
+    </script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="icon" type="image/x-icon" href="/logoABV.ico" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/admin/main.jsx"></script>
+  </body>
+</html>
