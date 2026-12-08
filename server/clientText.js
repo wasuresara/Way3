@@ -63,8 +63,12 @@ export function clientList(clients) {
 }
 
 export function clientCard({ client, inquiries }) {
+  const altNames = (client.aliases || [])
+    .filter((alias) => alias.kind === "name" && alias.key !== client.nameKey)
+    .map((alias) => alias.value);
   const lines = [
     client.name || "Ohne Name",
+    altNames.length ? `Auch: ${altNames.join(", ")}` : null,
     client.phone ? `Telefon: ${client.phone}` : null,
     client.email ? `E-Mail: ${client.email}` : null,
     `Anfragen: ${inquiries.length}`,

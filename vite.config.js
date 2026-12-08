@@ -9,12 +9,14 @@ import {
 } from "./api/inquiry.js";
 import { GET as goGet } from "./api/go.js";
 import { POST as webhookPost } from "./api/telegram-webhook.js";
+import { GET as adminGet, POST as adminPost } from "./api/admin.js";
 
 const apiRoutes = {
   "/api/chat": { GET, OPTIONS: chatOptions, POST: chatPost },
   "/api/inquiry": { OPTIONS: inquiryOptions, POST: inquiryPost },
   "/api/telegram-webhook": { POST: webhookPost },
   "/api/go": { GET: goGet },
+  "/api/admin": { GET: adminGet, POST: adminPost },
 };
 
 function chatApi() {
