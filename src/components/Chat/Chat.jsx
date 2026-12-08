@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "../../i18n";
+import {
+  INQUIRY_LABEL,
+  INQUIRY_LINK,
+  TREATWELL_BOOKING_ENABLED,
+  isTreatwellUrl,
+  scrubTreatwellText,
+} from "../../salonFacts";
 import s from "./Chat.module.css";
 
 const LINK_LABELS = {
@@ -30,6 +37,7 @@ function safeHref(raw) {
   const value = String(raw || "")
     .trim()
     .replace(/[),.;]+$/, "");
+  if (/^#[A-Za-z][\w-]*$/.test(value)) return value;
   if (/^mailto:/i.test(value)) {
     const address = value.slice(7).split("?")[0];
     if (/^[^\s<>]+@[^\s<>]+\.[^\s<>]+$/.test(address))
@@ -46,12 +54,17 @@ function safeHref(raw) {
 }
 
 function fallbackLabel(href, language) {
-  if (href.includes("treatwell")) return t(language, LINK_LABELS.treatwell);
+  if (isTreatwellUrl(href)) {
+    return TREATWELL_BOOKING_ENABLED
+      ? t(language, LINK_LABELS.treatwell)
+      : t(language, INQUIRY_LABEL);
+  }
   if (href.includes("instagram.com")) return "Instagram";
   if (href.includes("maps") || href.includes("goo.gl")) {
     return t(language, LINK_LABELS.maps);
   }
   if (href.startsWith("mailto:")) return t(language, LINK_LABELS.email);
+  if (href.startsWith("#")) return t(language, INQUIRY_LABEL);
   try {
     return new URL(href).hostname.replace(/^www\./, "");
   } catch {
@@ -59,14 +72,23 @@ function fallbackLabel(href, language) {
   }
 }
 
+function presentLink(href, label, language) {
+  if (isTreatwellUrl(href) && !TREATWELL_BOOKING_ENABLED) {
+    return { href: INQUIRY_LINK, label: t(language, INQUIRY_LABEL) };
+  }
+  const visible = scrubTreatwellText(label || "").trim();
+  return { href, label: visible || fallbackLabel(href, language) };
+}
+
 function linkNode(href, label, key) {
+  const inPage = href.startsWith("#");
   return (
     <a
       key={key}
       className={s.link}
       href={href}
-      target="_blank"
-      rel="noopener noreferrer"
+      target={inPage ? undefined : "_blank"}
+      rel={inPage ? undefined : "noopener noreferrer"}
     >
       {label}
     </a>
@@ -79,18 +101,21 @@ function linkBare(plain, language, nextKey) {
   const parts = [];
   let last = 0;
   for (const match of plain.matchAll(pattern)) {
-    if (match.index > last) parts.push(plain.slice(last, match.index));
+    if (match.index > last) {
+      parts.push(scrubTreatwellText(plain.slice(last, match.index)));
+    }
     const raw = match[0];
     const href =
       raw.includes("@") && !raw.startsWith("http")
         ? safeHref(`mailto:${raw}`)
         : safeHref(raw);
-    if (href)
-      parts.push(linkNode(href, fallbackLabel(href, language), nextKey()));
-    else parts.push(raw);
+    if (href) {
+      const link = presentLink(href, fallbackLabel(href, language), language);
+      parts.push(linkNode(link.href, link.label, nextKey()));
+    } else parts.push(scrubTreatwellText(raw));
     last = match.index + raw.length;
   }
-  if (last < plain.length) parts.push(plain.slice(last));
+  if (last < plain.length) parts.push(scrubTreatwellText(plain.slice(last)));
   return parts;
 }
 
@@ -105,8 +130,10 @@ function renderRichText(text, language) {
       nodes.push(...linkBare(text.slice(last, match.index), language, nextKey));
     }
     const href = safeHref(match[2]);
-    if (href) nodes.push(linkNode(href, match[1], nextKey()));
-    else nodes.push(match[0]);
+    if (href) {
+      const link = presentLink(href, match[1], language);
+      nodes.push(linkNode(link.href, link.label, nextKey()));
+    } else nodes.push(scrubTreatwellText(match[0]));
     last = match.index + match[0].length;
   }
   nodes.push(...linkBare(text.slice(last), language, nextKey));

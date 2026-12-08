@@ -15,6 +15,7 @@ import Karriere from "./components/Karriere/Karriere";
 import Chat from "./components/Chat/Chat";
 import { t } from "./i18n";
 import { useMediaQuery } from "./hooks/useMediaQuery";
+import { publicSameAs } from "./salonFacts";
 
 const LANGUAGES = [
   { code: "de", label: "DE" },
@@ -202,6 +203,22 @@ function App({ language: routeLanguage = "de", beta = false }) {
         : "index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1",
     );
   }, [language, beta]);
+
+  useEffect(() => {
+    const node = document.querySelector('script[type="application/ld+json"]');
+    if (!node) return;
+    let data;
+    try {
+      data = JSON.parse(node.textContent);
+    } catch {
+      return;
+    }
+    const next = publicSameAs(data.sameAs);
+    const current = Array.isArray(data.sameAs) ? data.sameAs : [];
+    if (JSON.stringify(current) === JSON.stringify(next)) return;
+    data.sameAs = next;
+    node.textContent = JSON.stringify(data);
+  }, []);
 
   const handleLanguageChange = (lang) => {
     setIsLanguageMenuOpen(false);
