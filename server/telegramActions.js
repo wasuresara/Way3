@@ -1,5 +1,5 @@
 import { decideDeletion, erasedNotice, mayErase } from "./erasure.js";
-import { historyText } from "./historyText.js";
+import { deliverHistory } from "./historyDelivery.js";
 import { inquiryKeyboard } from "./keyboard.js";
 import { renderInquiry } from "./inquiryFormat.js";
 import { linkSecret, requestOrigin } from "./links.js";
@@ -89,18 +89,14 @@ export async function handleCallback(callback, deps) {
   const history = /^hi:([a-f0-9]{8})$/.exec(data);
   if (history) {
     const events = await repo.history(history[1]);
-    const text = historyText(history[1], events);
-    if (token) {
-      await fetchImpl(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text,
-          disable_web_page_preview: true,
-        }),
-      }).catch(() => {});
-    }
+    await deliverHistory({
+      fetchImpl,
+      token,
+      chatId,
+      inquiryId: history[1],
+      events,
+      repo,
+    });
     await answer(fetchImpl, token, callback.id, "");
     return;
   }

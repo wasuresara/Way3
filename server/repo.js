@@ -3,15 +3,23 @@ import { neon } from "@neondatabase/serverless";
 import { GENESIS, sealEvent, verifyEvents } from "./chain.js";
 import { canonicalStatus } from "./statuses.js";
 import { parsePeriod, summarise } from "./stats.js";
+import { historyEntries } from "./historyText.js";
 import {
   applyCrmSchema,
   clearInquiryRecord,
   eraseClientRecords,
   insertPending,
   linkClient,
+  listClientDirectory,
+  loadClientBundle,
   mapClientRow,
+  mergeClientRecords,
+  readHistoryMessage,
+  recentInquiryRows,
   searchClientRows,
+  splitClientRecords,
   takePending,
+  writeHistoryMessage,
 } from "./crmDb.js";
 
 const SCHEMA = [
@@ -150,6 +158,7 @@ function mapInquiry(row) {
     createdAt: new Date(row.created_at).toISOString(),
     clientId: row.client_id || "",
     visitNo: row.visit_no == null ? 0 : Number(row.visit_no),
+    matchFlag: row.match_flag || "",
   };
 }
 
@@ -238,10 +247,13 @@ export function createNeonRepo(env = process.env) {
       );
       let link = null;
       try {
-        link = await linkClient(sql, record);
+        link = await linkClient(sql, record, at);
       } catch {
         link = null;
       }
+      const matchFlag = link?.flag
+        ? `${link.flag.code}:${link.flag.otherClientId || ""}`
+        : null;
       for (let attempt = 0; attempt < 3; attempt += 1) {
         const id = randomBytes(4).toString("hex");
         try {
@@ -249,7 +261,7 @@ export function createNeonRepo(env = process.env) {
             INSERT INTO inquiries (
               id, name, phone, email, site_language, contact_language, categories,
               services_json, hair_length, preferred_date, preferred_time, estimate,
-              open_count, client_id, visit_no
+              open_count, client_id, visit_no, match_flag
             )
             VALUES (
               ${id},
@@ -266,7 +278,8 @@ export function createNeonRepo(env = process.env) {
               ${record.shownEstimate || record.estimate || ""},
               ${record.open || 0},
               ${link?.clientId || null},
-              ${link?.visitNo || null}
+              ${link?.visitNo || null},
+              ${matchFlag}
             )
           `;
           try {
@@ -280,6 +293,10 @@ export function createNeonRepo(env = process.env) {
                 estimate: record.shownEstimate || record.estimate || "",
                 serviceCount: services.length,
                 siteLanguage: record.language,
+                clientId: link?.clientId || "",
+                via: link?.via || "",
+                matchFlag: link?.flag?.code || "",
+                otherClientId: link?.flag?.otherClientId || "",
               },
             });
           } catch (error) {
@@ -390,17 +407,66 @@ export function createNeonRepo(env = process.env) {
     },
     async clientProfile(clientId) {
       if (!(await gate())) return null;
-      const rows = await sql`
-        SELECT * FROM clients WHERE id = ${clientId} AND deleted_at IS NULL
-      `;
-      const client = mapClientRow(rows[0]);
-      if (!client) return null;
-      const inquiries = await sql`
-        SELECT * FROM inquiries
-        WHERE client_id = ${clientId}
-        ORDER BY created_at ASC, id ASC
-      `;
-      return { client, inquiries: inquiries.map(mapInquiry) };
+      const bundle = await loadClientBundle(sql, clientId);
+      if (!bundle) return null;
+      return {
+        client: bundle.client,
+        inquiries: bundle.inquiries.map(mapInquiry),
+      };
+    },
+    async listClients(query = {}) {
+      if (!(await gate())) return [];
+      return listClientDirectory(sql, query);
+    },
+    async clientDetail(clientId) {
+      if (!(await gate())) return null;
+      const bundle = await loadClientBundle(sql, clientId);
+      if (!bundle) return null;
+      const byInquiry = new Map();
+      for (const row of bundle.events) {
+        const event = mapEvent(row);
+        const list = byInquiry.get(event.inquiryId) || [];
+        list.push(event);
+        byInquiry.set(event.inquiryId, list);
+      }
+      return {
+        client: bundle.client,
+        inquiries: bundle.inquiries.map((row) => {
+          const inquiry = mapInquiry(row);
+          inquiry.history = historyEntries(byInquiry.get(inquiry.id) || []);
+          return inquiry;
+        }),
+      };
+    },
+    async mergeClients(sourceId, targetId, actor, at) {
+      if (!(await gate())) return { ok: false, error: "store" };
+      return mergeClientRecords(sql, appendEvent, {
+        sourceId,
+        targetId,
+        actor,
+        at,
+      });
+    },
+    async splitClient(clientId, inquiryIds, actor, at) {
+      if (!(await gate())) return { ok: false, error: "store" };
+      return splitClientRecords(sql, appendEvent, {
+        clientId,
+        inquiryIds,
+        actor,
+        at,
+      });
+    },
+    async historyMessage(inquiryId, chatId) {
+      if (!(await gate())) return 0;
+      return readHistoryMessage(sql, inquiryId, chatId);
+    },
+    async saveHistoryMessage(inquiryId, chatId, messageId) {
+      if (!(await gate())) return;
+      await writeHistoryMessage(sql, inquiryId, chatId, messageId);
+    },
+    async recentInquiries(limit = 8) {
+      if (!(await gate())) return [];
+      return recentInquiryRows(sql, limit);
     },
     async stats(arg, now = new Date()) {
       if (!(await gate())) return null;

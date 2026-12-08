@@ -24,7 +24,7 @@ import {
 } from "./erasure.js";
 import { inquiryKeyboard } from "./keyboard.js";
 import { renderInquiry } from "./inquiryFormat.js";
-import { CRM_SCHEMA, VISIT_SQL } from "./crmSchema.js";
+import { ALIAS_SCHEMA, CRM_SCHEMA, VISIT_SQL } from "./crmSchema.js";
 import { retentionMonths } from "./repo.js";
 import { handleStaffCommand } from "./staffCommands.js";
 import { parsePeriod, summarise } from "./stats.js";
@@ -98,8 +98,8 @@ test("the same person is merged by phone, then email, and never by name alone", 
         phone: "+49 170 9998877",
         email: "anna@example.com",
       }),
-    ),
-    null,
+    ).via,
+    "email",
   );
 
   assert.equal(
@@ -162,21 +162,21 @@ test("the same person is merged by phone, then email, and never by name alone", 
       [stored],
       contactKeys({ name: "Anna Berger", phone: "1701112233", email: "" }),
     ).via,
-    "name-contact",
+    "phone",
   );
   assert.equal(
     matchClient(
       [stored],
       contactKeys({ name: "Lisa Berger", phone: "1701112233", email: "" }),
-    ),
-    null,
+    ).via,
+    "phone",
   );
   assert.equal(
     matchClient(
       [stored],
       contactKeys({ name: "Anna", phone: "1701112233", email: "" }),
-    ),
-    null,
+    ).via,
+    "phone",
   );
 
   const gone = person({ deletedAt: "2026-03-01T00:00:00.000Z" });
@@ -672,4 +672,16 @@ test("the checked-in sql matches the migration the server runs", () => {
   }
   assert.equal(body.includes(norm(VISIT_SQL)), true);
   assert.match(file, /status = 'progress' WHERE status = 'missed'/);
+  const aliases = readFileSync(
+    new URL("../db/003_client_aliases.sql", import.meta.url),
+    "utf8",
+  );
+  const aliasBody = norm(aliases);
+  for (const statement of ALIAS_SCHEMA) {
+    assert.equal(
+      aliasBody.includes(norm(statement)),
+      true,
+      statement.slice(0, 60),
+    );
+  }
 });

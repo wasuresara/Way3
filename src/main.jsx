@@ -1,10 +1,12 @@
-import { StrictMode } from "react";
+import { StrictMode, Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import "./index.css";
 import App from "./App.jsx";
 import ThankYou from "./components/ThankYou/ThankYou.jsx";
 import { Analytics } from "@vercel/analytics/react";
+
+const AdminApp = lazy(() => import("./admin/AdminApp.jsx"));
 
 export function LanguageRouter() {
   return (
@@ -25,6 +27,14 @@ export function LanguageRouter() {
         <Route path="/uk/thankyou" element={<ThankYou language="uk" />} />
         <Route path="/ru/thankyou" element={<ThankYou language="ru" />} />
         <Route path="/pl/thankyou" element={<ThankYou language="pl" />} />
+        <Route
+          path="/admin"
+          element={
+            <Suspense fallback={null}>
+              <AdminApp />
+            </Suspense>
+          }
+        />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

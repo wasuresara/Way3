@@ -44,3 +44,27 @@ FROM (
   WHERE client_id IS NOT NULL
 ) AS ranked
 WHERE i.id = ranked.id AND i.visit_no IS DISTINCT FROM ranked.n`;
+
+// Alternate names, phones and emails, the conflict flag, and the message
+// the bot edits when История is pressed again. db/003_client_aliases.sql
+// is the same text. Each statement is safe to run more than once.
+export const ALIAS_SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS client_aliases (
+    client_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    first_seen TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_seen TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (client_id, kind, key)
+  )`,
+  `CREATE INDEX IF NOT EXISTS client_aliases_lookup_idx
+    ON client_aliases (kind, key)`,
+  `ALTER TABLE inquiries ADD COLUMN IF NOT EXISTS match_flag TEXT`,
+  `CREATE TABLE IF NOT EXISTS history_messages (
+    inquiry_id TEXT NOT NULL,
+    chat_id TEXT NOT NULL,
+    message_id BIGINT NOT NULL,
+    PRIMARY KEY (inquiry_id, chat_id)
+  )`,
+];

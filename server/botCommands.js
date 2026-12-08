@@ -29,6 +29,13 @@ export const COMMANDS = [
     summary: "Diese Liste.",
   },
   {
+    name: "admin",
+    group: "clients",
+    audience: "team",
+    menu: "Таблица клиентов",
+    summary: "Открывает таблицу клиентов. Кнопка 📒 Клиенты под /help.",
+  },
+  {
     name: "client",
     group: "clients",
     audience: "team",
@@ -172,7 +179,21 @@ export function helpText({ role } = {}) {
 }
 
 export function unknownCommandText() {
-  return "Das kenne ich nicht. /help zeigt die Befehle.";
+  return "Не знаю такую команду. /help покажет список.";
+}
+
+export const ADMIN_APP_URL = "https://www.theway.berlin/admin";
+
+export function adminAppUrl(env) {
+  const raw = String(env?.ADMIN_WEBAPP_URL || ADMIN_APP_URL).trim();
+  return raw.replace(/\/$/, "");
+}
+
+export function clientsKeyboard(url) {
+  if (!url) return undefined;
+  return {
+    inline_keyboard: [[{ text: "📒 Клиенты", web_app: { url } }]],
+  };
 }
 
 function menuVisible(command, role, canDelete) {
@@ -201,6 +222,21 @@ function chatScope(chatId) {
   return { type: "chat", chat_id: id };
 }
 
+function chatIdValue(chatId) {
+  const text = String(chatId);
+  const asNumber = Number(text);
+  return Number.isSafeInteger(asNumber) ? asNumber : text;
+}
+
+async function setMenuButton(fetchImpl, token, chatId, url) {
+  const menu_button = url
+    ? { type: "web_app", text: "Клиенты", web_app: { url } }
+    : { type: "default" };
+  const body = { menu_button };
+  if (chatId) body.chat_id = chatIdValue(chatId);
+  await telegram(fetchImpl, token, "setChatMenuButton", body);
+}
+
 async function telegram(fetchImpl, token, method, body) {
   const response = await fetchImpl(
     `https://api.telegram.org/bot${token}/${method}`,
@@ -220,11 +256,15 @@ export async function syncBotCommands({
   token,
   adminChatId,
   users,
+  adminUrl = ADMIN_APP_URL,
 }) {
   if (!token || !fetchImpl) return;
   await telegram(fetchImpl, token, "setMyCommands", {
     commands: menuCommands({ role: "public" }),
     scope: { type: "default" },
+  });
+  await telegram(fetchImpl, token, "setChatMenuButton", {
+    menu_button: { type: "commands" },
   });
   const seen = new Set();
   if (adminChatId) {
@@ -233,6 +273,7 @@ export async function syncBotCommands({
       commands: menuCommands({ role: "admin" }),
       scope: chatScope(adminChatId),
     });
+    await setMenuButton(fetchImpl, token, adminChatId, adminUrl);
   }
   for (const user of Object.values(users || {})) {
     if (!user?.chatId) continue;
@@ -243,12 +284,14 @@ export async function syncBotCommands({
       await telegram(fetchImpl, token, "deleteMyCommands", {
         scope: chatScope(chatId),
       });
+      await setMenuButton(fetchImpl, token, chatId, "");
       continue;
     }
     await telegram(fetchImpl, token, "setMyCommands", {
       commands: menuCommands({ role: "staff", canDelete: user.canDelete }),
       scope: chatScope(chatId),
     });
+    await setMenuButton(fetchImpl, token, chatId, adminUrl);
   }
 }
 
@@ -257,6 +300,7 @@ export async function clearChatCommands({ fetchImpl, token, chatId }) {
   await telegram(fetchImpl, token, "deleteMyCommands", {
     scope: chatScope(chatId),
   });
+  await setMenuButton(fetchImpl, token, chatId, "");
 }
 
 let cacheKey = "";
@@ -274,7 +318,7 @@ export function commandSnapshot(adminChatId, users) {
     }))
     .sort((a, b) => a.chatId.localeCompare(b.chatId));
   return JSON.stringify({
-    v: 1,
+    v: 2,
     adminChatId: String(adminChatId || ""),
     staff,
   });
