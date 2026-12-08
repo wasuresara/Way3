@@ -5,9 +5,13 @@ import copy from "./inquiryCopy.js";
 import {
   defaultContactLanguage,
   isSunday,
+  lockedLength,
+  menuFor,
   normalizeInquiry,
   present,
+  presentMenu,
   quoteSelection,
+  serviceNeedsLength,
   slotsForDate,
   timeSlots,
 } from "./inquiryCatalog.js";
@@ -17,6 +21,36 @@ const MONDAY_MORNING = new Date("2026-12-07T08:00:00Z");
 test("the inquiry form does not mention Treatwell", () => {
   const blob = JSON.stringify(copy);
   assert.equal(/treatwell/i.test(blob), false);
+});
+
+test("cart and contact hints exist in every language", () => {
+  for (const language of Object.values(copy)) {
+    assert.ok(language.cart);
+    assert.ok(language.cartEmpty);
+    assert.ok(language.contactNeed);
+    assert.ok(language.nameError);
+    assert.ok(language.contactError);
+  }
+});
+
+test("services are listed before a hair length, and length-locked cuts keep their price", () => {
+  const cuts = menuFor("cut");
+  assert.ok(cuts.includes("cut:1"));
+  assert.ok(cuts.includes("cut:5"));
+  assert.ok(cuts.includes("cut:7"));
+  const longCut = presentMenu("cut:5", "", "de");
+  assert.equal(longCut.available, true);
+  assert.equal(longCut.priceText, "ab 63 €");
+  assert.equal(lockedLength("cut:5"), "long");
+  assert.equal(lockedLength("cut:2"), "short");
+  assert.equal(lockedLength("perm:1"), "");
+  assert.equal(serviceNeedsLength("cut:5"), true);
+  assert.equal(serviceNeedsLength("cut:7"), false);
+  assert.equal(serviceNeedsLength("perm:1"), true);
+  assert.equal(serviceNeedsLength("colour:8"), false);
+  for (const id of menuFor("mani")) {
+    assert.equal(serviceNeedsLength(id), false, id);
+  }
 });
 
 test("each language says the request is kept until the person asks to delete it", () => {

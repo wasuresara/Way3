@@ -25,6 +25,9 @@ const copy = {
     submit: "Jetzt Senden!",
     estimate: "Ungefähre Orientierung",
     estimateEmpty: "Der Preis erscheint nach der Auswahl",
+    cart: "Warenkorb",
+    cartEmpty: "Noch keine Leistung gewählt.",
+    contactNeed: "Name und E-Mail oder Telefon, dann können wir antworten.",
     estimateOpen: "Dazu kommt eine Leistung ohne Preis in der Liste.",
     wish: "Wunsch, keine verbindliche Buchung.",
     privacy:
@@ -70,6 +73,10 @@ const copy = {
     submit: "Send now!",
     estimate: "Approximate guide",
     estimateEmpty: "The price appears once you choose",
+    cart: "Basket",
+    cartEmpty: "Nothing chosen yet.",
+    contactNeed:
+      "Add your name and an email or a phone number so we can reply.",
     estimateOpen: "Plus a service with no price on the list.",
     wish: "A wish, not a confirmed booking.",
     privacy:
@@ -112,6 +119,9 @@ const copy = {
     submit: "Надіслати!",
     estimate: "Орієнтовно",
     estimateEmpty: "Ціна з’явиться після вибору",
+    cart: "Кошик",
+    cartEmpty: "Ще нічого не обрано.",
+    contactNeed: "Вкажіть ім’я та email або телефон, щоб ми могли відповісти.",
     estimateOpen: "До суми входить послуга без ціни в прайсі.",
     wish: "Побажання, не підтверджений запис.",
     privacy:
@@ -155,6 +165,9 @@ const copy = {
     submit: "Отправить!",
     estimate: "Ориентир",
     estimateEmpty: "Цена появится после выбора",
+    cart: "Корзина",
+    cartEmpty: "Пока ничего не выбрано.",
+    contactNeed: "Укажите имя и почту или телефон, чтобы мы могли ответить.",
     estimateOpen: "В сумму входит услуга без цены в прайсе.",
     wish: "Пожелание, не подтверждённая запись.",
     privacy:
@@ -199,6 +212,9 @@ const copy = {
     submit: "Wyślij!",
     estimate: "Orientacyjnie",
     estimateEmpty: "Cena pojawi się po wyborze",
+    cart: "Koszyk",
+    cartEmpty: "Nic jeszcze nie wybrano.",
+    contactNeed: "Podaj imię oraz e-mail albo telefon, żebyśmy mogli odpisać.",
     estimateOpen: "W wycenie jest usługa bez ceny w cenniku.",
     wish: "Życzenie, niepotwierdzona rezerwacja.",
     privacy:

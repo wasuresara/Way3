@@ -452,6 +452,36 @@ export function offeringsFor(sectionKey, lengthId) {
   });
 }
 
+// Every service in the category, including length-specific cuts, before a
+// length is chosen. The length step comes after the service.
+export function menuFor(sectionKey) {
+  return offerings
+    .filter((item) => item.sectionKey === sectionKey)
+    .map((item) => item.id);
+}
+
+export function lockedLength(id) {
+  const offering = offeringById.get(id);
+  if (!offering || offering.kind !== "length") return "";
+  return offering.lengths[0] || "";
+}
+
+export function serviceNeedsLength(id) {
+  return Boolean(offeringById.get(id)?.requiresLength);
+}
+
+export function presentMenu(id, lengthId, language) {
+  const offering = offeringById.get(id);
+  if (!offering) return null;
+  if (offering.kind === "length") {
+    const inherent = offering.lengths[0] || "";
+    const use =
+      lengthId && offering.lengths.includes(lengthId) ? lengthId : inherent;
+    return present(id, use, language);
+  }
+  return present(id, lengthId, language);
+}
+
 export function offeringFits(id, lengthId) {
   const line = present(id, lengthId, "de");
   if (!line) return false;
