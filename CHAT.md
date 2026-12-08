@@ -6,6 +6,8 @@ To preview it in one browser, open any page with `?chat=1` (for example `https:/
 
 `/beta` is gone. Those addresses redirect to `/`.
 
+While `TREATWELL_BOOKING_ENABLED` is false, the chat points visitors to the inquiry form on this page and does not mention Treatwell or share a Treatwell link. Set that flag to `true` to restore the booking link.
+
 The browser calls `/api/chat` on the same host. On `theway.berlin` without `www` the widget calls `https://www.theway.berlin/api/chat` directly, because the apex address answers with a 307 to `www` and that redirect can drop a JSON POST. The function allows that browser origin.
 
 The function calls xAI at `https://api.x.ai/v1/chat/completions`. The model id is `XAI_MODEL` in `api/chatConfig.js`: `grok-4.20-0309-non-reasoning`. It does not reason before the answer, so the first words are not held back. The salon facts are the stable start of the system prompt, and the reply language is added after them, so xAI can cache the facts. The key stays on the server.
