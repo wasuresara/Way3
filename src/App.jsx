@@ -331,7 +331,7 @@ function App({ language: routeLanguage = "de", beta = false }) {
         <section className="SpaceSection"></section>
         <About2 language={language} />
         <Links language={language} scrollToSection={scrollToSection} />
-        <InquiryForm language={language} besideChat={beta} />
+        <InquiryForm language={language} />
         <Toaster position="bottom-center" reverseOrder={false} />
         <section className="SpaceSection"></section>
         <Karriere language={language} />
