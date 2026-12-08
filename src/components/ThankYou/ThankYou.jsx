@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { t } from "../../i18n";
 import { homePath } from "../../thankYouPath";
 import buttonStyles from "../LinksModal/LinksModal.module.css";
+import Footer from "../Footer/Footer";
+import ConsentBanner from "../Consent/ConsentBanner";
 import s from "./ThankYou.module.css";
 
 const copy = {
@@ -93,6 +95,8 @@ function ThankYou({ language = "de" }) {
           <span>{text.back}</span>
         </button>
       </main>
+      <Footer language={language} />
+      <ConsentBanner language={language} />
     </div>
   );
 }
