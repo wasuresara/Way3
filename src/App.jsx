@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import "./App.css";
@@ -12,10 +12,12 @@ import InquiryForm from "./components/Inquiry/InquiryForm";
 import Staff from "./components/Staff/Staff";
 import Prices from "./components/Prices/Prices";
 import Karriere from "./components/Karriere/Karriere";
-import Chat from "./components/Chat/Chat";
 import { t } from "./i18n";
 import { useMediaQuery } from "./hooks/useMediaQuery";
-import { publicSameAs } from "./salonFacts";
+import { CHATBOT_ENABLED, publicSameAs } from "./salonFacts";
+import { readChatPreview } from "./chatPreview";
+
+const Chat = lazy(() => import("./components/Chat/Chat"));
 
 const LANGUAGES = [
   { code: "de", label: "DE" },
@@ -114,9 +116,11 @@ function LanguageOptions({ language, onChange }) {
   ));
 }
 
-function App({ language: routeLanguage = "de", beta = false }) {
+function App({ language: routeLanguage = "de" }) {
   const navigate = useNavigate();
   const [language, setLanguage] = useState(routeLanguage);
+  const [chatPreview] = useState(() => readChatPreview());
+  const showChat = CHATBOT_ENABLED || chatPreview;
   const [isLanguageMenuOpen, setIsLanguageMenuOpen] = useState(false);
   const dropdownRef = useRef(null);
   const scrollRequest = useRef(0);
@@ -193,16 +197,13 @@ function App({ language: routeLanguage = "de", beta = false }) {
       document.head.appendChild(canonical);
     }
     const path = language === "de" ? "/" : `/${language}`;
-    const publicPath = beta ? `${path === "/" ? "" : path}/beta` : path;
-    canonical.setAttribute("href", `${window.location.origin}${publicPath}`);
+    canonical.setAttribute("href", `${window.location.origin}${path}`);
     ensureMeta(
       'meta[name="robots"]',
       ["name", "robots"],
-      beta
-        ? "noindex, nofollow"
-        : "index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1",
+      "index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1",
     );
-  }, [language, beta]);
+  }, [language]);
 
   useEffect(() => {
     const node = document.querySelector('script[type="application/ld+json"]');
@@ -225,7 +226,7 @@ function App({ language: routeLanguage = "de", beta = false }) {
     if (lang === language) return;
     setLanguage(lang);
     const stem = lang === "de" ? "/" : `/${lang}`;
-    navigate(beta ? (lang === "de" ? "/beta" : `${stem}/beta`) : stem);
+    navigate(stem);
   };
 
   const scrollToSection = (sectionId) => {
@@ -353,8 +354,12 @@ function App({ language: routeLanguage = "de", beta = false }) {
         <Toaster position="bottom-center" reverseOrder={false} />
         <section className="SpaceSection"></section>
         <Karriere language={language} />
-        <Footer publicBeta={!beta} language={language} />
-        {beta && <Chat language={language} />}
+        <Footer language={language} />
+        {showChat && (
+          <Suspense fallback={null}>
+            <Chat language={language} />
+          </Suspense>
+        )}
         <ConsentBanner language={language} />
       </div>
     </div>

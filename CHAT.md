@@ -1,6 +1,12 @@
 # Salon chat
 
-The chat is only on `/beta` (and `/en/beta`, `/uk/beta`, `/ru/beta`, `/pl/beta`). The normal home page does not include it. `/beta` sends `noindex`.
+The chat lives on the main site, behind `CHATBOT_ENABLED` in `src/salonFacts.js`. While that flag is `false`, visitors do not see the widget and the browser does not load the chat bundle.
+
+To preview it in one browser, open any page with `?chat=1` (for example `https://www.theway.berlin/?chat=1`). That choice is stored in localStorage and stays on when you change language. Open `?chat=0` to turn the preview off. Set `CHATBOT_ENABLED` to `true` and redeploy when the chat should be visible to everyone.
+
+`/beta` is gone. Those addresses redirect to `/`.
+
+While `TREATWELL_BOOKING_ENABLED` is false, the chat points visitors to the inquiry form on this page and does not mention Treatwell or share a Treatwell link. Set that flag to `true` to restore the booking link.
 
 The browser calls `/api/chat` on the same host. On `theway.berlin` without `www` the widget calls `https://www.theway.berlin/api/chat` directly, because the apex address answers with a 307 to `www` and that redirect can drop a JSON POST. The function allows that browser origin.
 

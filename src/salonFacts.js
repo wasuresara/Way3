@@ -2,6 +2,10 @@ import { chairRentals } from "./components/Karriere/Stellenangebote.js";
 import { priceSections } from "./components/Prices/pricesData.js";
 import { pick, t } from "./i18n.js";
 
+// Visitors never see the chat while this is false, and the chat bundle is not loaded.
+// Preview in this browser: open any page with ?chat=1. Turn that preview off with ?chat=0.
+export const CHATBOT_ENABLED = false;
+
 // Pause Treatwell. Set this to true to restore the booking link, the chat
 // booking instructions, and the JSON-LD sameAs entry. The URL stays below.
 // public/dsgvo.html no longer names Treatwell; restore that section from git.

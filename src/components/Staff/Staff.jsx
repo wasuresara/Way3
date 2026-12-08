@@ -136,14 +136,6 @@ function Portrait({ name }) {
   );
 }
 
-const groupAlt = {
-  de: "Das Team von theWAY",
-  en: "The theWAY team",
-  uk: "Команда theWAY",
-  ru: "Команда theWAY",
-  pl: "Zespół theWAY",
-};
-
 function Staff({ language = "de", gallery = false }) {
   const [isOpen, setIsOpen] = useState(false);
   const people = gallery ? betaStaffMembers : staffMembers;
@@ -168,25 +160,6 @@ function Staff({ language = "de", gallery = false }) {
           pl: "W The Way nasz doświadczony zespół tworzy indywidualne usługi wysokiej jakości, żeby podkreślić Twój styl i charakter. Oto krótki portret naszych specjalistów:",
         })}
       </p>
-      {gallery && (
-        <picture className={s.groupPhoto}>
-          <source
-            type="image/webp"
-            srcSet="/team/team-group-800.webp 800w, /team/team-group-1536.webp 1536w"
-            sizes="(max-width: 767px) 100vw, 880px"
-          />
-          <img
-            src="/team/team-group-1536.jpg"
-            srcSet="/team/team-group-800.jpg 800w, /team/team-group-1536.jpg 1536w"
-            sizes="(max-width: 767px) 100vw, 880px"
-            width={1536}
-            height={880}
-            alt={t(language, groupAlt)}
-            loading="lazy"
-            decoding="async"
-          />
-        </picture>
-      )}
       <button
         type="button"
         onClick={() => setIsOpen((open) => !open)}
