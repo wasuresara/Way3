@@ -7,6 +7,7 @@ import Highlights from "./components/Highlights/Highlights";
 import About2 from "./components/About2/About2";
 import Links from "./components/Links/Links";
 import Footer from "./components/Footer/Footer";
+import ConsentBanner from "./components/Consent/ConsentBanner";
 import InquiryForm from "./components/Inquiry/InquiryForm";
 import Staff from "./components/Staff/Staff";
 import Prices from "./components/Prices/Prices";
@@ -335,8 +336,9 @@ function App({ language: routeLanguage = "de", beta = false }) {
         <Toaster position="bottom-center" reverseOrder={false} />
         <section className="SpaceSection"></section>
         <Karriere language={language} />
-        <Footer publicBeta={!beta} />
+        <Footer publicBeta={!beta} language={language} />
         {beta && <Chat language={language} />}
+        <ConsentBanner language={language} />
       </div>
     </div>
   );

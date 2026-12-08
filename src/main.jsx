@@ -6,6 +6,9 @@ import App from "./App.jsx";
 import ThankYou from "./components/ThankYou/ThankYou.jsx";
 import { Analytics } from "@vercel/analytics/react";
 import { SpeedInsights } from "@vercel/speed-insights/react";
+import { applyStoredConsent } from "./consent/consent.js";
+
+applyStoredConsent();
 
 const AdminApp = lazy(() => import("./admin/AdminApp.jsx"));
 
