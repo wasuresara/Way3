@@ -95,6 +95,14 @@ export const COMMANDS = [
     summary: "Zeigt die Whitelist. + bedeutet Löschrecht.",
   },
   {
+    name: "all",
+    group: "team",
+    audience: "admin",
+    usage: "<Text>",
+    menu: "Nachricht an das Team",
+    summary: "Schickt einen Text an alle, die gerade Anfragen empfangen.",
+  },
+  {
     name: "start",
     group: "team",
     audience: "public",

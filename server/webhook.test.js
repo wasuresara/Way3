@@ -285,3 +285,53 @@ test("admin /stop pauses inquiry delivery and /start resumes it", async () => {
   await run(message(111, "/start"));
   assert.match(replies.at(-1), /schon jede Anfrage/);
 });
+
+test("only the admin can broadcast, and only to people receiving inquiries", async () => {
+  const store = memoryStore({
+    version: 1,
+    adminPaused: true,
+    users: {
+      lena: { chatId: "222", subscribed: true, canDelete: false },
+      ed: { chatId: "333", subscribed: false, canDelete: true },
+      idle: { chatId: null, subscribed: false, canDelete: false },
+      boss: { chatId: "111", subscribed: true, canDelete: true },
+    },
+  });
+  const sent = [];
+  const run = (body) =>
+    handleWebhook(request(body), {
+      env: ENV,
+      fetch: async (url, options) => {
+        const payload = JSON.parse(options.body);
+        sent.push({ url: String(url), ...payload });
+        return Response.json({ ok: true });
+      },
+      store,
+      syncCommands: false,
+    });
+
+  const before = sent.length;
+  await run(message(222, "/all Hallo", "lena"));
+  assert.equal(sent.length, before);
+
+  await run(message(111, "/all"));
+  assert.equal(sent.at(-1).text, "Так: /all Text");
+  assert.equal(sent.at(-1).chat_id, 111);
+
+  await run(message(111, "/all Bitte <b>heute</b> & morgen"));
+  const broadcasts = sent.filter(
+    (item) => item.parse_mode === "HTML" && item.chat_id !== 111,
+  );
+  assert.deepEqual(
+    broadcasts.map((item) => String(item.chat_id)),
+    ["222"],
+  );
+  assert.match(broadcasts[0].text, /📢 Сообщение от администратора:/);
+  assert.match(
+    broadcasts[0].text,
+    /Bitte &lt;b&gt;heute&lt;\/b&gt; &amp; morgen/,
+  );
+  assert.doesNotMatch(broadcasts[0].text, /<b>heute<\/b>/);
+  assert.equal(sent.at(-1).chat_id, 111);
+  assert.match(sent.at(-1).text, /Gesendet an 1 Person/);
+});
