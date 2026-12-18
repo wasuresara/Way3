@@ -1,11 +1,11 @@
 // Telegram's command menu (setMyCommands).
 //
 // The webhook (api/telegram-webhook.js) is already protected by
-// TELEGRAM_WEBHOOK_SECRET. The first update a server process handles
-// registers the menu. Later updates in that process skip the call when
-// the whitelist snapshot is unchanged. /add, /remove, /grant, /revoke,
-// /start and /stop change the snapshot, so the same request registers
-// again. setMyCommands replaces one scope's list, so repeating it is safe.
+// TELEGRAM_WEBHOOK_SECRET. A cold process registers the menu after it
+// has answered the update, and skips Telegram when the stored whitelist
+// snapshot is unchanged. /add, /remove, /grant, /revoke, /start and /stop
+// change the snapshot, so that request registers again. setMyCommands
+// replaces one scope's list, so repeating it is safe.
 // No extra file under /api.
 
 const HELP_GROUPS = [
@@ -334,9 +334,15 @@ export async function clearChatCommands({ fetchImpl, token, chatId }) {
 }
 
 let cacheKey = "";
+let inflight = null;
+let inflightKey = "";
 
 export function invalidateBotCommands() {
   cacheKey = "";
+}
+
+export function menuCacheWarm() {
+  return cacheKey !== "";
 }
 
 export function commandSnapshot(adminChatId, users, adminUrl = ADMIN_APP_URL) {
@@ -359,20 +365,61 @@ export async function ensureBotCommands(opts) {
   const adminUrl = canonicalAdminUrl(opts.adminUrl || ADMIN_APP_URL);
   const key = commandSnapshot(opts.adminChatId, opts.users, adminUrl);
   if (key === cacheKey) return;
-  await syncBotCommands({ ...opts, adminUrl });
-  cacheKey = key;
+  if (opts.storedKey && opts.storedKey === key) {
+    cacheKey = key;
+    return;
+  }
+  if (inflight && inflightKey === key) {
+    await inflight;
+    return;
+  }
+  inflightKey = key;
+  inflight = (async () => {
+    await syncBotCommands({ ...opts, adminUrl });
+    cacheKey = key;
+    if (typeof opts.remember === "function") await opts.remember(key);
+  })().finally(() => {
+    inflight = null;
+    inflightKey = "";
+  });
+  await inflight;
 }
 
 export async function syncMenuFromStore({ fetchImpl, env, store }) {
   const token = String(env?.TELEGRAM_BOT_TOKEN || "").trim();
   if (!token || !store?.read) return;
-  const data = await store.read();
-  if (!data?.users) return;
+  let users = null;
+  let storedKey = "";
+  if (typeof store.readMenuState === "function") {
+    const state = await store.readMenuState();
+    users = state?.users;
+    storedKey = String(state?.menuSnapshot || "");
+  } else {
+    const data = await store.read();
+    users = data?.users;
+    if (typeof store.meta === "function") {
+      try {
+        storedKey = String((await store.meta("menu_snapshot")) || "");
+      } catch {
+        storedKey = "";
+      }
+    }
+  }
+  if (!users) return;
   await ensureBotCommands({
     fetchImpl,
     token,
     adminChatId: String(env.TELEGRAM_CHAT_ID || "").trim(),
-    users: data.users,
+    users,
     adminUrl: adminAppUrl(env),
+    storedKey,
+    remember: async (key) => {
+      if (typeof store.setMeta !== "function") return;
+      try {
+        await store.setMeta("menu_snapshot", key);
+      } catch {
+        // The menu is already registered. A later cold start can try again.
+      }
+    },
   });
 }

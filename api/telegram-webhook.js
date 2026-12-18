@@ -1,8 +1,10 @@
 /* eslint-env node */
+import { waitUntil } from "@vercel/functions";
 import {
   adminAppUrl,
   clearChatCommands,
   invalidateBotCommands,
+  menuCacheWarm,
   syncMenuFromStore,
   unknownCommandText,
 } from "../server/botCommands.js";
@@ -112,6 +114,8 @@ export async function handleWebhook(request, deps = {}) {
     return json({ ok: true }, 200);
   }
 
+  let menuDirty = false;
+  let menuScheduled = false;
   const syncMenu = async () => {
     if (deps.syncCommands === false) return;
     try {
@@ -120,7 +124,22 @@ export async function handleWebhook(request, deps = {}) {
       invalidateBotCommands();
     }
   };
-  await syncMenu();
+  const scheduleMenuSync = () => {
+    if (deps.syncCommands === false || menuScheduled) return;
+    menuScheduled = true;
+    const pending = syncMenu();
+    const keep =
+      typeof deps.waitUntil === "function" ? deps.waitUntil : waitUntil;
+    try {
+      keep(pending);
+    } catch {
+      pending.catch(() => {});
+    }
+  };
+  const done = () => {
+    if (menuDirty || !menuCacheWarm()) scheduleMenuSync();
+    return json({ ok: true }, 200);
+  };
 
   if (update?.callback_query) {
     await handleCallback(update.callback_query, {
@@ -129,12 +148,11 @@ export async function handleWebhook(request, deps = {}) {
       repo,
       request,
     });
-    return json({ ok: true }, 200);
+    return done();
   }
 
   const message = update?.message;
-  if (!message || message.chat?.type !== "private")
-    return json({ ok: true }, 200);
+  if (!message || message.chat?.type !== "private") return done();
 
   const command = parseCommand(message.text || "");
   const chatId = message.chat.id;
@@ -148,8 +166,7 @@ export async function handleWebhook(request, deps = {}) {
     ) {
       await say(unknownCommandText());
     }
-    await syncMenu();
-    return json({ ok: true }, 200);
+    return done();
   }
 
   if (command.name === "purge") {
@@ -166,7 +183,7 @@ export async function handleWebhook(request, deps = {}) {
     } catch {
       await say("Не получилось подготовить очистку. Данные не изменены.");
     }
-    return json({ ok: true }, 200);
+    return done();
   }
 
   if (
@@ -179,22 +196,23 @@ export async function handleWebhook(request, deps = {}) {
     command.name === "revoke" ||
     command.name === "admin"
   ) {
-    const staff = isAdmin(chatId, env)
-      ? true
-      : repo.allowedChat
-        ? await repo.allowedChat(chatId)
-        : false;
-    const plus = isAdmin(chatId, env)
-      ? true
-      : repo.canDeleteChat
-        ? await repo.canDeleteChat(chatId)
-        : false;
+    const admin = isAdmin(chatId, env);
+    let staff = admin;
+    let plus = admin;
+    if (!admin) {
+      const [allowedChat, canDelete] = await Promise.all([
+        repo.allowedChat ? repo.allowedChat(chatId) : false,
+        repo.canDeleteChat ? repo.canDeleteChat(chatId) : false,
+      ]);
+      staff = Boolean(allowedChat);
+      plus = Boolean(canDelete);
+    }
     try {
       const result = await handleStaffCommand({
         command,
         chatId,
         actor: actorFrom(message.from),
-        isAdmin: isAdmin(chatId, env),
+        isAdmin: admin,
         staff,
         plus,
         repo,
@@ -202,12 +220,11 @@ export async function handleWebhook(request, deps = {}) {
         adminUrl: adminAppUrl(env),
       });
       if (result?.text) await say(result.text, result.markup);
-      if (result?.changed) await syncMenu();
+      if (result?.changed) menuDirty = true;
     } catch {
       await say(COPY.retry);
     }
-    await syncMenu();
-    return json({ ok: true }, 200);
+    return done();
   }
 
   if (
@@ -215,12 +232,12 @@ export async function handleWebhook(request, deps = {}) {
     command.name === "remove" ||
     command.name === "list"
   ) {
-    if (!isAdmin(chatId, env)) return json({ ok: true }, 200);
+    if (!isAdmin(chatId, env)) return done();
     try {
       if (command.name === "list") {
         const data = await store.read();
         await say(data ? listText(data) : COPY.store);
-        return json({ ok: true }, 200);
+        return done();
       }
       let status = "invalid";
       let name = "";
@@ -239,9 +256,10 @@ export async function handleWebhook(request, deps = {}) {
         name = result.name || "";
         return result.data;
       });
+      if (status === "added" || status === "removed") menuDirty = true;
       if (updated == null) {
         await say(COPY.store);
-        return json({ ok: true }, 200);
+        return done();
       }
       if (command.name === "add") {
         if (status === "added") await say(addedText(name));
@@ -271,22 +289,21 @@ export async function handleWebhook(request, deps = {}) {
     } catch {
       await say(COPY.retry);
     }
-    await syncMenu();
-    return json({ ok: true }, 200);
+    return done();
   }
 
   if (command.name === "history" || command.name === "verify") {
     const staff =
       isAdmin(chatId, env) ||
       (repo.allowedChat ? await repo.allowedChat(chatId) : false);
-    if (!staff) return json({ ok: true }, 200);
+    if (!staff) return done();
     if (!repo.configured && !deps.repo) {
       await say(COPY.store);
-      return json({ ok: true }, 200);
+      return done();
     }
     try {
       if (command.name === "verify") {
-        if (!isAdmin(chatId, env)) return json({ ok: true }, 200);
+        if (!isAdmin(chatId, env)) return done();
         const result = await repo.verify();
         await say(
           result.ok
@@ -318,17 +335,17 @@ export async function handleWebhook(request, deps = {}) {
     } catch {
       await say(COPY.retry);
     }
-    return json({ ok: true }, 200);
+    return done();
   }
 
   if (command.name === "start") {
     if (isAdmin(chatId, env)) {
       await say(COPY.adminStart);
-      return json({ ok: true }, 200);
+      return done();
     }
     if (!normalizeUsername(username)) {
       await say(COPY.closedName);
-      return json({ ok: true }, 200);
+      return done();
     }
     try {
       let status = "closed";
@@ -337,22 +354,22 @@ export async function handleWebhook(request, deps = {}) {
         status = result.status;
         return result.data;
       });
+      if (status === "subscribed") menuDirty = true;
       if (updated == null) await say(COPY.notReady);
       else if (status === "subscribed") await say(COPY.welcome);
       else await say(COPY.closed);
-      await syncMenu();
     } catch {
       await say(COPY.notReady);
     }
-    return json({ ok: true }, 200);
+    return done();
   }
 
   if (command.name === "stop") {
     if (isAdmin(chatId, env)) {
       await say(COPY.adminStop);
-      return json({ ok: true }, 200);
+      return done();
     }
-    if (!normalizeUsername(username)) return json({ ok: true }, 200);
+    if (!normalizeUsername(username)) return done();
     try {
       let status = "closed";
       const updated = await store.update((data) => {
@@ -360,16 +377,15 @@ export async function handleWebhook(request, deps = {}) {
         status = result.status;
         return result.data;
       });
-      if (updated == null || status === "closed")
-        return json({ ok: true }, 200);
+      if (status === "stopped") menuDirty = true;
+      if (updated == null || status === "closed") return done();
       await say(status === "stopped" ? COPY.stopped : COPY.already);
-      await syncMenu();
     } catch {
-      return json({ ok: true }, 200);
+      return done();
     }
   }
 
-  return json({ ok: true }, 200);
+  return done();
 }
 
 export function POST(request) {
