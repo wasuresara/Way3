@@ -183,7 +183,7 @@ async function ensureSchema(sql) {
   return ready.get(sql);
 }
 
-function usersFromRows(rows) {
+function usersFromRows(rows, adminPaused = false) {
   const users = {};
   for (const row of rows) {
     users[row.username] = {
@@ -192,7 +192,11 @@ function usersFromRows(rows) {
       canDelete: Boolean(row.can_delete),
     };
   }
-  return { version: 1, users };
+  return { version: 1, users, adminPaused: Boolean(adminPaused) };
+}
+
+function pausedFromMeta(rows) {
+  return String(rows?.[0]?.value || "") === "1";
 }
 
 function mapEvent(row) {
@@ -284,10 +288,18 @@ export function createNeonRepo(env = process.env) {
     configured: Boolean(url),
     async read() {
       if (!(await gate())) return null;
-      const rows = await sql`
-        SELECT username, chat_id, subscribed, can_delete FROM whitelist_users ORDER BY username
-      `;
-      return usersFromRows(rows);
+      const [rows, meta] = await sql.transaction(
+        [
+          sql`
+            SELECT username, chat_id, subscribed, can_delete
+            FROM whitelist_users
+            ORDER BY username
+          `,
+          sql`SELECT value FROM app_meta WHERE key = ${"admin_paused"}`,
+        ],
+        { readOnly: true },
+      );
+      return usersFromRows(rows, pausedFromMeta(meta));
     },
     async readMenuState() {
       if (!(await gate())) return null;
@@ -325,12 +337,17 @@ export function createNeonRepo(env = process.env) {
     },
     async update(mutator) {
       if (!(await gate())) return null;
-      const current = usersFromRows(
-        await sql`SELECT username, chat_id, subscribed, can_delete FROM whitelist_users`,
+      const [rows, meta] = await sql.transaction(
+        [
+          sql`SELECT username, chat_id, subscribed, can_delete FROM whitelist_users`,
+          sql`SELECT value FROM app_meta WHERE key = ${"admin_paused"}`,
+        ],
+        { readOnly: true },
       );
+      const current = usersFromRows(rows, pausedFromMeta(meta));
       const next = mutator(current);
       if (next === current) return current;
-      const entries = Object.entries(next.users);
+      const entries = Object.entries(next.users || {});
       const writes = entries.map(
         ([name, user]) =>
           sql`
@@ -344,8 +361,17 @@ export function createNeonRepo(env = process.env) {
             )
           `,
       );
-      await sql.transaction([sql`DELETE FROM whitelist_users`, ...writes]);
-      return next;
+      const paused = Boolean(next.adminPaused);
+      await sql.transaction([
+        sql`DELETE FROM whitelist_users`,
+        ...writes,
+        sql`
+          INSERT INTO app_meta (key, value)
+          VALUES ('admin_paused', ${paused ? "1" : "0"})
+          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+        `,
+      ]);
+      return { ...next, adminPaused: paused };
     },
     async createInquiry(record, at) {
       if (!(await gate())) return null;

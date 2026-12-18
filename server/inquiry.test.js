@@ -194,6 +194,40 @@ test("inquiries go to the admin and subscribed chats", async () => {
   );
 });
 
+test("a paused admin chat is skipped and staff still receive the inquiry", async () => {
+  resetInquiryLimits();
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, body: JSON.parse(options.body) });
+    return Response.json({ ok: true, success: true });
+  };
+  const response = await handleInquiry(request(payload(), "203.0.113.20"), {
+    now: NOW,
+    env: { TELEGRAM_BOT_TOKEN: "token", TELEGRAM_CHAT_ID: "111" },
+    fetch: fetchImpl,
+    repo: {
+      configured: true,
+      read: async () => ({
+        version: 1,
+        adminPaused: true,
+        users: {
+          lena: { chatId: "222", subscribed: true, canDelete: false },
+        },
+      }),
+      createInquiry: async () => null,
+    },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(
+    calls.map((call) => call.body.chat_id),
+    ["222"],
+  );
+  assert.equal(
+    calls.some((call) => String(call.url).includes("web3forms")),
+    false,
+  );
+});
+
 test("missing Telegram env falls back to Web3Forms", async () => {
   resetInquiryLimits();
   const calls = [];

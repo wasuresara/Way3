@@ -617,17 +617,23 @@ test("help lists every command in groups, and the menu is scoped", async () => {
   assert.ok(staff.includes("stats"));
   assert.ok(staff.includes("history"));
   assert.equal(staff.includes("delete"), false);
+  assert.equal(staff.includes("add"), false);
   assert.equal(staff.includes("verify"), false);
   assert.equal(staff.includes("grant"), false);
   const plus = names("staff", true);
   assert.ok(plus.includes("delete"));
   assert.ok(plus.includes("clear"));
+  assert.ok(plus.includes("add"));
+  assert.equal(plus.includes("remove"), false);
   assert.equal(plus.includes("verify"), false);
   const admin = names("admin");
   assert.ok(admin.includes("verify"));
   assert.ok(admin.includes("grant"));
   assert.ok(admin.includes("add"));
   assert.ok(admin.includes("purge"));
+  assert.ok(admin.includes("all"));
+  assert.equal(staff.includes("all"), false);
+  assert.equal(plus.includes("all"), false);
   assert.equal(staff.includes("purge"), false);
   assert.equal(plus.includes("purge"), false);
 

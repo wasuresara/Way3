@@ -74,7 +74,7 @@ export const COMMANDS = [
   {
     name: "add",
     group: "team",
-    audience: "admin",
+    audience: "plus",
     usage: "@username",
     menu: "Person freischalten",
     summary: "Schaltet jemanden frei. Die Person schickt danach /start.",
@@ -93,6 +93,14 @@ export const COMMANDS = [
     audience: "admin",
     menu: "Whitelist anzeigen",
     summary: "Zeigt die Whitelist. + bedeutet Löschrecht.",
+  },
+  {
+    name: "all",
+    group: "team",
+    audience: "admin",
+    usage: "<Text>",
+    menu: "Nachricht an das Team",
+    summary: "Schickt einen Text an alle, die gerade Anfragen empfangen.",
   },
   {
     name: "start",

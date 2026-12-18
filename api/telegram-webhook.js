@@ -22,10 +22,12 @@ import { sendTelegramText } from "../server/telegramSend.js";
 import {
   addUser,
   listText,
+  setAdminDelivery,
   normalizeUsername,
   parseCommand,
   removeUser,
   subscribe,
+  subscriberChatIds,
   unsubscribe,
 } from "../server/whitelist.js";
 
@@ -41,8 +43,14 @@ const COPY = {
     "Der Zugang ist geschlossen. Für eine Freischaltung braucht dieses Konto einen öffentlichen @username.",
   notReady:
     "Der Bot ist gerade nicht erreichbar. Bitte später noch einmal /start senden.",
-  adminStart: "Dieser Chat ist der Admin und erhält jede Anfrage.",
-  adminStop: "Dieser Chat ist der Admin und erhält weiter jede Anfrage.",
+  adminStart: "Fortgesetzt. Dieser Chat erhält wieder jede Anfrage.",
+  adminAlreadyOn: "Dieser Chat erhält schon jede Anfrage.",
+  adminStop:
+    "Pausiert. Dieser Chat erhält keine Anfragen, bis /start. Alle Befehle bleiben verfügbar.",
+  adminAlreadyPaused:
+    "Dieser Chat ist schon pausiert und erhält keine Anfragen.",
+  addDenied: "Nur der Admin oder jemand mit + kann Personen freischalten.",
+  allUsage: "Так: /all Text",
   stopped: "Du erhältst keine Anfragen mehr. Mit /start geht es wieder an.",
   already: "Du erhältst gerade keine Anfragen. Mit /start geht es wieder an.",
   store:
@@ -62,9 +70,35 @@ function json(body, status) {
   });
 }
 
+function broadcastHtml(text) {
+  const safe = String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return `<b>📢 Сообщение от администратора:</b>\n${safe}`;
+}
+
 function isAdmin(chatId, env) {
   const admin = String(env.TELEGRAM_CHAT_ID || "").trim();
   return Boolean(admin) && String(chatId) === admin;
+}
+
+async function mayAddWhitelist(chatId, env, store) {
+  if (isAdmin(chatId, env)) return "admin";
+  let data = null;
+  try {
+    data = store?.read ? await store.read() : null;
+  } catch {
+    data = null;
+  }
+  const id = String(chatId);
+  let listed = false;
+  for (const user of Object.values(data?.users || {})) {
+    if (String(user?.chatId || "") !== id) continue;
+    listed = true;
+    if (user.canDelete) return "plus";
+  }
+  return listed ? "staff" : "no";
 }
 
 function defaultStore(env) {
@@ -232,7 +266,14 @@ export async function handleWebhook(request, deps = {}) {
     command.name === "remove" ||
     command.name === "list"
   ) {
-    if (!isAdmin(chatId, env)) return done();
+    if (command.name === "add") {
+      const who = await mayAddWhitelist(chatId, env, store);
+      if (who === "no") return done();
+      if (who === "staff") {
+        await say(COPY.addDenied);
+        return done();
+      }
+    } else if (!isAdmin(chatId, env)) return done();
     try {
       if (command.name === "list") {
         const data = await store.read();
@@ -338,9 +379,55 @@ export async function handleWebhook(request, deps = {}) {
     return done();
   }
 
+  if (command.name === "all") {
+    if (!isAdmin(chatId, env)) return done();
+    const text = String(command.arg || "").trim();
+    if (!text) {
+      await say(COPY.allUsage);
+      return done();
+    }
+    let data = null;
+    try {
+      data = store?.read ? await store.read() : null;
+    } catch {
+      data = null;
+    }
+    if (!data) {
+      await say(COPY.store);
+      return done();
+    }
+    const adminId = String(env.TELEGRAM_CHAT_ID || "").trim();
+    const ids = subscriberChatIds(data).filter((id) => id !== adminId);
+    const token = String(env.TELEGRAM_BOT_TOKEN || "").trim();
+    const body = broadcastHtml(text);
+    let sent = 0;
+    for (const id of ids) {
+      const result = await sendTelegramText(fetchImpl, token, id, body, {
+        parse_mode: "HTML",
+      });
+      if (result.ok) sent += 1;
+    }
+    await say(
+      sent === 1 ? "Gesendet an 1 Person." : `Gesendet an ${sent} Personen.`,
+    );
+    return done();
+  }
+
   if (command.name === "start") {
     if (isAdmin(chatId, env)) {
-      await say(COPY.adminStart);
+      try {
+        let status = "running";
+        const updated = await store.update((data) => {
+          const result = setAdminDelivery(data, false);
+          status = result.status;
+          return result.data;
+        });
+        if (updated == null) await say(COPY.notReady);
+        else if (status === "resumed") await say(COPY.adminStart);
+        else await say(COPY.adminAlreadyOn);
+      } catch {
+        await say(COPY.notReady);
+      }
       return done();
     }
     if (!normalizeUsername(username)) {
@@ -366,7 +453,19 @@ export async function handleWebhook(request, deps = {}) {
 
   if (command.name === "stop") {
     if (isAdmin(chatId, env)) {
-      await say(COPY.adminStop);
+      try {
+        let status = "paused";
+        const updated = await store.update((data) => {
+          const result = setAdminDelivery(data, true);
+          status = result.status;
+          return result.data;
+        });
+        if (updated == null) await say(COPY.notReady);
+        else if (status === "paused") await say(COPY.adminStop);
+        else await say(COPY.adminAlreadyPaused);
+      } catch {
+        await say(COPY.notReady);
+      }
       return done();
     }
     if (!normalizeUsername(username)) return done();

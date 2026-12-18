@@ -1,7 +1,7 @@
 const USERNAME = /^[a-z0-9_]{5,32}$/;
 
 export function emptyWhitelist() {
-  return { version: 1, users: {} };
+  return { version: 1, users: {}, adminPaused: false };
 }
 
 export function normalizeUsername(value) {
@@ -29,14 +29,14 @@ export function parseWhitelist(text) {
         canDelete: Boolean(value.canDelete),
       };
     }
-    return { version: 1, users };
+    return { version: 1, users, adminPaused: Boolean(parsed?.adminPaused) };
   } catch {
     return emptyWhitelist();
   }
 }
 
 const COMMAND_NAMES =
-  "start|stop|add|remove|list|history|verify|help|client|stats|grant|revoke|delete|clear|admin|purge";
+  "start|stop|add|remove|list|all|history|verify|help|client|stats|grant|revoke|delete|clear|admin|purge";
 
 export function parseCommand(text) {
   const match = new RegExp(
@@ -146,6 +146,17 @@ export function unsubscribe(data, rawName) {
   };
 }
 
+export function setAdminDelivery(data, paused) {
+  const next = Boolean(paused);
+  if (Boolean(data?.adminPaused) === next) {
+    return { data, status: next ? "already-paused" : "running" };
+  }
+  return {
+    status: next ? "paused" : "resumed",
+    data: { ...data, adminPaused: next },
+  };
+}
+
 export function subscriberChatIds(data) {
   const ids = [];
   for (const user of Object.values(data?.users || {})) {
@@ -157,9 +168,10 @@ export function subscriberChatIds(data) {
 }
 
 export function listText(data) {
-  const names = Object.keys(data.users).sort();
+  const admin = data?.adminPaused ? "Admin: pausiert" : "Admin: empfängt";
+  const names = Object.keys(data?.users || {}).sort();
   if (!names.length) {
-    return "Die Liste ist leer.\n/add @username schaltet jemanden frei.";
+    return `${admin}\nDie Liste ist leer.\n/add @username schaltet jemanden frei.`;
   }
   const lines = names.map((name) => {
     const user = data.users[name];
@@ -168,5 +180,5 @@ export function listText(data) {
     const mark = user.canDelete ? " — +" : "";
     return `• @${name} — ${state}${mark}`;
   });
-  return ["Whitelist:", ...lines].join("\n");
+  return [admin, "Whitelist:", ...lines].join("\n");
 }
