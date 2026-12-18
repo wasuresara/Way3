@@ -23,7 +23,6 @@
 }
 
 .stage {
-  flex: 1 0 auto;
   width: 100%;
   min-width: 0;
 }
@@ -48,22 +47,17 @@
   overflow: hidden;
 }
 
-.dock {
-  width: 100%;
-  margin-top: auto;
-  padding-top: clamp(1.5rem, 6vh, 3rem);
-}
-
 .nav {
   display: flex;
   flex: 0 0 auto;
   flex-wrap: nowrap;
   align-items: baseline;
   justify-content: flex-start;
-  gap: clamp(1.6rem, 10vw, 8rem);
+  gap: clamp(1.15rem, 5.5vw, 5.5rem);
   width: 100%;
   margin: 0;
-  padding: 0 0 0.75rem;
+  margin-top: clamp(2.5rem, 10vh, 6rem);
+  padding: 0 0 0.35rem;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
@@ -101,7 +95,7 @@
 
 @media (max-width: 520px) {
   .nav {
-    gap: 1.5rem;
+    gap: 1.15rem;
   }
 
   .nav .link {

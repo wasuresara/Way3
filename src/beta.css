@@ -24,7 +24,7 @@ html.beta {
   margin: 0;
   background: #fff;
   color: #000;
-  color-scheme: light;
+  color-scheme: light dark;
 }
 
 html.beta body {
@@ -47,9 +47,56 @@ html.beta [id^="beta-"] {
   scroll-margin-top: 1rem;
 }
 
+html.beta .beta-logo {
+  fill: #000;
+}
+
+html.beta .beta-dock picture,
+html.beta .beta-dock footer img {
+  display: none !important;
+}
+
 html.beta .beta-dock footer {
-  flex-direction: column-reverse;
-  margin-top: 0.75rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  margin: 1.25rem 0 0;
+  padding: 0;
+}
+
+html.beta .beta-dock footer p,
+html.beta .beta-dock footer span,
+html.beta .beta-dock footer a,
+html.beta .beta-dock footer button {
+  color: #8a8a8a !important;
+  font-size: 0.78rem !important;
+  font-weight: 400 !important;
+  letter-spacing: 0.01em !important;
+  line-height: 1.35 !important;
+  text-transform: none !important;
+  background: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 0.1rem 0.35rem 0.1rem 0 !important;
+  margin: 0 !important;
+  text-decoration: none;
+  text-underline-offset: 0.15em;
+}
+
+html.beta .beta-dock footer a,
+html.beta .beta-dock footer button {
+  text-decoration: underline;
+}
+
+html.beta .beta-dock footer a::before,
+html.beta .beta-dock footer a::after,
+html.beta .beta-dock footer button::before,
+html.beta .beta-dock footer button::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
 }
 
 html.beta .beta-plain {
@@ -175,4 +222,110 @@ html.beta .beta-plain textarea {
   max-width: 32rem;
   margin: 0.3rem 0 0.75rem;
   padding: 0.45rem 0.55rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  html.beta {
+    --bg: #232327;
+    --fg: #f4f4f6;
+    --muted: #c8c8ce;
+    background: #232327;
+    color: #f4f4f6;
+    color-scheme: dark;
+  }
+
+  html.beta body,
+  html.beta .beta-screen,
+  html.beta .beta-plain {
+    background: #232327;
+    color: #f4f4f6;
+  }
+
+  html.beta .beta-logo {
+    fill: #fff;
+  }
+
+  html.beta .beta-plain :is(
+      div,
+      section,
+      article,
+      ul,
+      ol,
+      li,
+      p,
+      h1,
+      h2,
+      h3,
+      h4,
+      span,
+      figure,
+      label,
+      legend,
+      svg
+    ):not(button):not(button *):not([class*="button"]):not([class*="button"] *):not(
+      [class*="lgb"]
+    ):not([class*="lgb"] *):not([class*="glint"]):not([class*="hp"]):not(
+      [class*="hp"] *
+    ):not(.visually-hidden) {
+    color: #f4f4f6 !important;
+  }
+
+  html.beta :is(
+      button,
+      a[class*="button"],
+      a[class*="lgb"],
+      [class*="buttonMain"]
+    ):not(.beta-dock *):not(#beta-nav *),
+  html.beta :is(
+      button,
+      a[class*="button"],
+      a[class*="lgb"],
+      [class*="buttonMain"]
+    ):not(.beta-dock *):not(#beta-nav *):hover,
+  html.beta :is(
+      button,
+      a[class*="button"],
+      a[class*="lgb"],
+      [class*="buttonMain"]
+    ):not(.beta-dock *):not(#beta-nav *):focus-visible,
+  html.beta :is(
+      button,
+      a[class*="button"],
+      a[class*="lgb"],
+      [class*="buttonMain"]
+    ):not(.beta-dock *):not(#beta-nav *):active {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    color: #fff !important;
+    border: 1px solid #fff !important;
+    box-shadow: none !important;
+  }
+
+  html.beta :is(button, a[class*="button"], a[class*="lgb"], [class*="buttonMain"]):not(
+      .beta-dock *
+    ):not(#beta-nav *)::after {
+    background: none !important;
+    background-image: none !important;
+  }
+
+  html.beta #beta-nav button,
+  html.beta #beta-nav button:hover,
+  html.beta #beta-nav button:focus-visible,
+  html.beta #beta-nav button:active {
+    color: #fff !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  html.beta .beta-plain input,
+  html.beta .beta-plain select,
+  html.beta .beta-plain textarea {
+    color: #fff;
+    background: #232327;
+    border-color: #fff;
+  }
 }
