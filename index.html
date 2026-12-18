@@ -13,6 +13,17 @@
           path = String(location.pathname || "").replace(/\/+$/, "") || "/";
         } catch (e) {}
         window.__tgLaunch = { hash: hash, search: search };
+        if (/^\/(?:(?:en|uk|ru|pl)\/)?beta$/.test(path)) {
+          document.documentElement.classList.add("beta");
+          var robotsMeta = document.querySelector('meta[name="robots"]');
+          if (robotsMeta) {
+            robotsMeta.setAttribute("content", "noindex, nofollow");
+          }
+          var themeMetas = document.querySelectorAll('meta[name="theme-color"]');
+          for (var ti = 0; ti < themeMetas.length; ti++) {
+            themeMetas[ti].setAttribute("content", "#ffffff");
+          }
+        }
         if (
           path === "/admin" ||
           hash.indexOf("tgWebAppData=") !== -1 ||

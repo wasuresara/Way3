@@ -21,6 +21,11 @@ export function LanguageRouter() {
         <Route path="/uk" element={<App language="uk" />} />
         <Route path="/ru" element={<App language="ru" />} />
         <Route path="/pl" element={<App language="pl" />} />
+        <Route path="/beta" element={<App language="de" beta />} />
+        <Route path="/en/beta" element={<App language="en" beta />} />
+        <Route path="/uk/beta" element={<App language="uk" beta />} />
+        <Route path="/ru/beta" element={<App language="ru" beta />} />
+        <Route path="/pl/beta" element={<App language="pl" beta />} />
         <Route path="/thankyou" element={<ThankYou language="de" />} />
         <Route path="/en/thankyou" element={<ThankYou language="en" />} />
         <Route path="/uk/thankyou" element={<ThankYou language="uk" />} />

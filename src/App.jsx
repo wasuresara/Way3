@@ -12,7 +12,9 @@ import InquiryForm from "./components/Inquiry/InquiryForm";
 import Staff from "./components/Staff/Staff";
 import Prices from "./components/Prices/Prices";
 import Karriere from "./components/Karriere/Karriere";
+import BetaHero from "./components/Beta/BetaHero";
 import { t } from "./i18n";
+import "./beta.css";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { CHATBOT_ENABLED, publicSameAs } from "./salonFacts";
 import { readChatPreview } from "./chatPreview";
@@ -116,7 +118,7 @@ function LanguageOptions({ language, onChange }) {
   ));
 }
 
-function App({ language: routeLanguage = "de" }) {
+function App({ language: routeLanguage = "de", beta = false }) {
   const navigate = useNavigate();
   const [language, setLanguage] = useState(routeLanguage);
   const [chatPreview] = useState(() => readChatPreview());
@@ -125,6 +127,7 @@ function App({ language: routeLanguage = "de" }) {
   const dropdownRef = useRef(null);
   const scrollRequest = useRef(0);
   const isMobile = useMediaQuery("(max-width: 767px)");
+  const [openSection, setOpenSection] = useState(null);
 
   useEffect(() => {
     setLanguage(routeLanguage);
@@ -136,6 +139,15 @@ function App({ language: routeLanguage = "de" }) {
   }, [isMobile]);
 
   useEffect(() => {
+    document.documentElement.classList.toggle("beta", beta);
+    return () => document.documentElement.classList.remove("beta");
+  }, [beta]);
+
+  useEffect(() => {
+    if (beta) {
+      document.documentElement.style.removeProperty("--sticky-header");
+      return undefined;
+    }
     const header = document.querySelector(".buttonBox");
     if (!header) return undefined;
     const apply = () => {
@@ -149,7 +161,7 @@ function App({ language: routeLanguage = "de" }) {
     const observer = new ResizeObserver(apply);
     observer.observe(header);
     return () => observer.disconnect();
-  }, []);
+  }, [beta]);
 
   useEffect(() => {
     if (!isLanguageMenuOpen) return;
@@ -196,14 +208,17 @@ function App({ language: routeLanguage = "de" }) {
       canonical.setAttribute("rel", "canonical");
       document.head.appendChild(canonical);
     }
-    const path = language === "de" ? "/" : `/${language}`;
+    const stem = language === "de" ? "/" : `/${language}`;
+    const path = beta ? `${stem === "/" ? "" : stem}/beta` : stem;
     canonical.setAttribute("href", `${window.location.origin}${path}`);
     ensureMeta(
       'meta[name="robots"]',
       ["name", "robots"],
-      "index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1",
+      beta
+        ? "noindex, nofollow"
+        : "index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1",
     );
-  }, [language]);
+  }, [language, beta]);
 
   useEffect(() => {
     const node = document.querySelector('script[type="application/ld+json"]');
@@ -220,6 +235,10 @@ function App({ language: routeLanguage = "de" }) {
     data.sameAs = next;
     node.textContent = JSON.stringify(data);
   }, []);
+
+  const toggleBetaSection = (id) => {
+    setOpenSection((current) => (current === id ? null : id));
+  };
 
   const handleLanguageChange = (lang) => {
     setIsLanguageMenuOpen(false);
@@ -285,76 +304,91 @@ function App({ language: routeLanguage = "de" }) {
     ),
   ];
 
+  const page = (
+    <>
+      <About language={language} />
+      <Links language={language} scrollToSection={scrollToSection} />
+      <Highlights language={language} />
+      <Staff language={language} gallery />
+      <section className="SpaceSection"></section>
+      <Prices language={language} scrollToSection={scrollToSection} />
+      <section className="SpaceSection"></section>
+      <About2 language={language} />
+      <Links language={language} scrollToSection={scrollToSection} />
+      <InquiryForm language={language} />
+      <Toaster position="bottom-center" reverseOrder={false} />
+      <section className="SpaceSection"></section>
+      <Karriere language={language} />
+      <Footer language={language} />
+    </>
+  );
+
   return (
     <div>
-      <div className="buttonBox">
-        <nav>
-          {navItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className="LanguageSwitcher"
-              onClick={() => scrollToSection(item.id)}
-            >
-              {t(language, item.label)}
-            </button>
-          ))}
-        </nav>
-        {!isMobile && (
-          <nav className="language-nav">
-            <div className="language-dropdown" ref={dropdownRef}>
-              <LanguageOptions
-                language={language}
-                onChange={handleLanguageChange}
-              />
-            </div>
-          </nav>
-        )}
-        {isMobile && (
-          <div className="mobile-language-container">
-            <div className="language-dropdown" ref={dropdownRef}>
+      {beta ? (
+        <BetaHero
+          language={language}
+          openId={openSection}
+          onToggle={toggleBetaSection}
+          scrollToSection={scrollToSection}
+        />
+      ) : (
+        <div className="buttonBox">
+          <nav>
+            {navItems.map((item) => (
               <button
+                key={item.id}
                 type="button"
-                className="LanguageSwitcher language-toggle"
-                onClick={() => setIsLanguageMenuOpen((open) => !open)}
-                aria-expanded={isLanguageMenuOpen}
-                aria-label={
-                  LANGUAGES.find((item) => item.code === language)?.fullName
-                }
-                title={
-                  LANGUAGES.find((item) => item.code === language)?.fullName
-                }
+                className="LanguageSwitcher"
+                onClick={() => scrollToSection(item.id)}
               >
-                {LANGUAGES.find((item) => item.code === language)?.label}
+                {t(language, item.label)}
               </button>
-              {isLanguageMenuOpen && (
-                <div className="language-dropdown-menu">
-                  <LanguageOptions
-                    language={language}
-                    onChange={handleLanguageChange}
-                  />
-                </div>
-              )}
+            ))}
+          </nav>
+          {!isMobile && (
+            <nav className="language-nav">
+              <div className="language-dropdown" ref={dropdownRef}>
+                <LanguageOptions
+                  language={language}
+                  onChange={handleLanguageChange}
+                />
+              </div>
+            </nav>
+          )}
+          {isMobile && (
+            <div className="mobile-language-container">
+              <div className="language-dropdown" ref={dropdownRef}>
+                <button
+                  type="button"
+                  className="LanguageSwitcher language-toggle"
+                  onClick={() => setIsLanguageMenuOpen((open) => !open)}
+                  aria-expanded={isLanguageMenuOpen}
+                  aria-label={
+                    LANGUAGES.find((item) => item.code === language)?.fullName
+                  }
+                  title={
+                    LANGUAGES.find((item) => item.code === language)?.fullName
+                  }
+                >
+                  {LANGUAGES.find((item) => item.code === language)?.label}
+                </button>
+                {isLanguageMenuOpen && (
+                  <div className="language-dropdown-menu">
+                    <LanguageOptions
+                      language={language}
+                      onChange={handleLanguageChange}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       <div className="Wrapper">
-        <About language={language} />
-        <Links language={language} scrollToSection={scrollToSection} />
-        <Highlights language={language} />
-        <Staff language={language} gallery />
-        <section className="SpaceSection"></section>
-        <Prices language={language} scrollToSection={scrollToSection} />
-        <section className="SpaceSection"></section>
-        <About2 language={language} />
-        <Links language={language} scrollToSection={scrollToSection} />
-        <InquiryForm language={language} />
-        <Toaster position="bottom-center" reverseOrder={false} />
-        <section className="SpaceSection"></section>
-        <Karriere language={language} />
-        <Footer language={language} />
+        {beta ? null : page}
         {showChat && (
           <Suspense fallback={null}>
             <Chat language={language} />
