@@ -1,10 +1,8 @@
-const LANGUAGES = {
-  de: "Deutsch",
-  en: "English",
-  uk: "Українська",
-  ru: "Русский",
-  pl: "Polski",
-};
+import {
+  formatMoney,
+  offerings,
+  present,
+} from "../src/components/Inquiry/inquiryCatalog.js";
 
 const CONTACT = {
   de: { flag: "🇩🇪", name: "Deutsch" },
@@ -12,6 +10,15 @@ const CONTACT = {
   uk: { flag: "🇺🇦", name: "Українська" },
   ru: { flag: "🇷🇺", name: "Русский" },
 };
+
+const SHORT_LENGTH = {
+  short: "короткие",
+  medium: "средние",
+  long: "длинные",
+  extra: "очень длинные",
+};
+
+const CATALOG_LANGS = ["de", "en", "uk", "ru", "pl"];
 
 export function contactLanguageLine(code) {
   const item = CONTACT[code] || CONTACT.de;
@@ -61,16 +68,6 @@ function wishDay(isoDate) {
   }).format(noon);
 }
 
-function servicePlain(line) {
-  const length =
-    line.lengthLabel && !String(line.name || "").includes(line.lengthLabel)
-      ? ` — ${line.lengthLabel}`
-      : "";
-  const price = line.open ? "ab (kein Preis in der Liste)" : line.priceText;
-  const category = line.category ? `${line.category}: ` : "";
-  return `✂️ ${category}${line.name}${length} — ${price}`;
-}
-
 function contactCodeOf(record) {
   if (CONTACT[record.contactLanguage]) return record.contactLanguage;
   if (record.language === "pl") return "de";
@@ -78,16 +75,84 @@ function contactCodeOf(record) {
   return "de";
 }
 
-function languageLine(record) {
-  const contactCode = contactCodeOf(record);
-  const contact = contactLanguageLine(contactCode);
-  if (contactCode === record.language) return contact;
-  const site = LANGUAGES[record.language] || record.language || "—";
-  return `${contact} · Seite: ${site}`;
-}
-
 function joinParts(parts) {
   return parts.filter(Boolean).join(" · ");
+}
+
+function lengthChoices(offering) {
+  if (Array.isArray(offering.lengths) && offering.lengths.length) {
+    return offering.lengths;
+  }
+  if (offering.variants) return Object.keys(offering.variants);
+  return [""];
+}
+
+let byName = null;
+
+function catalogByName() {
+  if (byName) return byName;
+  byName = new Map();
+  for (const offering of offerings) {
+    for (const lengthId of lengthChoices(offering)) {
+      for (const lang of CATALOG_LANGS) {
+        const line = present(offering.id, lengthId, lang);
+        if (!line?.available || line.pending || !line.name) continue;
+        const key = line.name.trim().toLowerCase();
+        if (!byName.has(key)) {
+          byName.set(key, { id: offering.id, lengthId });
+        }
+      }
+    }
+  }
+  return byName;
+}
+
+function resolveRussian(line, record) {
+  const found = line?.name
+    ? catalogByName().get(String(line.name).trim().toLowerCase())
+    : null;
+  const id = line?.id || found?.id || "";
+  const lengthId = line?.lengthId || record.hairLength || found?.lengthId || "";
+  if (!id) return null;
+  const ru = present(id, lengthId, "ru");
+  if (!ru?.available || ru.pending) return null;
+  return { ...ru, lengthId };
+}
+
+function serviceText(ru) {
+  const short =
+    ru.requiresLength && ru.lengthId ? SHORT_LENGTH[ru.lengthId] : "";
+  const name =
+    short && !String(ru.name).toLowerCase().includes(short)
+      ? `${ru.name} · ${short}`
+      : ru.name;
+  return `✂️ ${name} — ${ru.priceText || "—"}`;
+}
+
+function fallbackService(line) {
+  const name = line?.name || "—";
+  const price = line?.priceText || "—";
+  return `✂️ ${name} — ${price}`;
+}
+
+function totalText(resolved) {
+  let cents = 0;
+  let priced = 0;
+  let from = false;
+  let open = 0;
+  for (const line of resolved) {
+    if (line.cents == null || line.open) {
+      open += 1;
+      continue;
+    }
+    cents += line.cents;
+    priced += 1;
+    if (line.from) from = true;
+  }
+  if (!priced && open) return "💶 итого от · цену уточним";
+  if (!priced) return "";
+  const label = formatMoney(cents, "ru", from || open ? "from" : "about");
+  return `💶 итого ${label}`;
 }
 
 export function renderInquiry(record, receivedAt = new Date()) {
@@ -97,12 +162,15 @@ export function renderInquiry(record, receivedAt = new Date()) {
   const stamp = `${berlinStamp(receivedAt)} (Europe/Berlin)`;
   const clientLines = record.shownLines?.length
     ? record.shownLines
-    : record.lines;
-  const services = (clientLines || []).map(servicePlain);
-  const estimate = record.shownEstimate || record.estimate || "—";
-  const openNote = record.open
-    ? "⚠️ Mindestens eine Leistung hat in der Preisliste noch keinen Preis."
-    : "";
+    : record.lines || [];
+  const resolved = [];
+  const services = clientLines.map((line) => {
+    const ru = resolveRussian(line, record);
+    if (!ru) return fallbackService(line);
+    resolved.push(ru);
+    return serviceText(ru);
+  });
+  const total = totalText(resolved);
   const visit =
     record.visitNo > 1
       ? `🔁 Bekannter Gast, Anfrage ${Number(record.visitNo)}`
@@ -114,6 +182,8 @@ export function renderInquiry(record, receivedAt = new Date()) {
         record.statusWhen || "—",
       ])
     : "";
+  const flag = (CONTACT[contactCodeOf(record)] || CONTACT.de).flag;
+  const name = record.name || "";
 
   const contactText = joinParts([
     record.phone ? `📞 ${phoneShown}` : "",
@@ -133,36 +203,18 @@ export function renderInquiry(record, receivedAt = new Date()) {
   ]);
 
   const rows = [
-    record.name
-      ? { text: record.name, html: `<b>${esc(record.name)}</b>` }
-      : null,
-    {
-      text: languageLine(record),
-      html: esc(languageLine(record)),
-    },
+    name
+      ? { text: `${flag} ${name}`, html: `${flag} <b>${esc(name)}</b>` }
+      : { text: flag, html: flag },
     ...services.map((line) => ({ text: line, html: esc(line) })),
-    {
-      text: `📏 ${record.hairLengthLabel || "—"} · 💶 ${estimate}`,
-      html: `📏 ${esc(record.hairLengthLabel || "—")} · 💶 ${esc(estimate)}`,
-    },
-    openNote ? { text: openNote, html: esc(openNote) } : null,
+    total ? { text: total, html: esc(total) } : null,
     contactText
       ? { text: contactText, html: contactHtml, htmlTel: contactHtmlTel }
       : null,
     visit ? { text: visit, html: esc(visit) } : null,
-    {
-      text: `🏷 ${(record.categories || []).join(", ") || "—"}`,
-      html: `🏷 ${esc((record.categories || []).join(", ") || "—")}`,
-    },
-    {
-      text: `📅 ${when} · Wunsch, keine verbindliche Buchung.`,
-      html: `📅 ${esc(when)} · Wunsch, keine verbindliche Buchung.`,
-    },
+    { text: `📅 ${when}`, html: `📅 ${esc(when)}` },
     status ? { text: status, html: esc(status) } : null,
-    {
-      text: `📥 ${stamp}`,
-      html: `📥 ${esc(stamp)}`,
-    },
+    { text: `📥 ${stamp}`, html: `📥 ${esc(stamp)}` },
   ].filter(Boolean);
 
   const text = rows.map((row) => row.text).join("\n");
