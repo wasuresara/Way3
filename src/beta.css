@@ -42,8 +42,14 @@ html.beta #home,
 html.beta #prices,
 html.beta #team,
 html.beta #karriere,
-html.beta #linksModal {
+html.beta #linksModal,
+html.beta [id^="beta-"] {
   scroll-margin-top: 1rem;
+}
+
+html.beta .beta-dock footer {
+  flex-direction: column-reverse;
+  margin-top: 0.75rem;
 }
 
 html.beta .beta-plain {

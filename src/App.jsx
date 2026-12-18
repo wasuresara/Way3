@@ -127,6 +127,7 @@ function App({ language: routeLanguage = "de", beta = false }) {
   const dropdownRef = useRef(null);
   const scrollRequest = useRef(0);
   const isMobile = useMediaQuery("(max-width: 767px)");
+  const [openSection, setOpenSection] = useState(null);
 
   useEffect(() => {
     setLanguage(routeLanguage);
@@ -235,6 +236,10 @@ function App({ language: routeLanguage = "de", beta = false }) {
     node.textContent = JSON.stringify(data);
   }, []);
 
+  const toggleBetaSection = (id) => {
+    setOpenSection((current) => (current === id ? null : id));
+  };
+
   const handleLanguageChange = (lang) => {
     setIsLanguageMenuOpen(false);
     if (lang === language) return;
@@ -321,7 +326,12 @@ function App({ language: routeLanguage = "de", beta = false }) {
   return (
     <div>
       {beta ? (
-        <BetaHero language={language} onNavigate={scrollToSection} />
+        <BetaHero
+          language={language}
+          openId={openSection}
+          onToggle={toggleBetaSection}
+          scrollToSection={scrollToSection}
+        />
       ) : (
         <div className="buttonBox">
           <nav>
@@ -378,7 +388,7 @@ function App({ language: routeLanguage = "de", beta = false }) {
       )}
 
       <div className="Wrapper">
-        {beta ? <div className="beta-plain">{page}</div> : page}
+        {beta ? null : page}
         {showChat && (
           <Suspense fallback={null}>
             <Chat language={language} />
