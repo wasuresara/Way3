@@ -1,0 +1,71 @@
+.screen {
+  box-sizing: border-box;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #fff;
+  color: #000;
+  padding: clamp(2.75rem, 12vh, 5.5rem) clamp(1.35rem, 6.5vw, 6rem)
+    calc(clamp(2.5rem, 13vh, 6.25rem) + env(safe-area-inset-bottom, 0px));
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "Helvetica Neue", Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wordmark {
+  margin: 0;
+  font-weight: 600;
+  font-size: clamp(2.75rem, 7.5vw, 6.25rem);
+  letter-spacing: -0.04em;
+  line-height: 0.92;
+}
+
+.nav {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: clamp(1.6rem, 10vw, 8rem);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.nav::-webkit-scrollbar {
+  display: none;
+  height: 0;
+}
+
+.link {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  color: #000;
+  background: none;
+  text-decoration: none;
+  font: inherit;
+  font-weight: 600;
+  font-size: clamp(1.05rem, 2.8vw, 2.35rem);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .nav {
+    gap: 1.5rem;
+  }
+
+  .link {
+    font-size: 1rem;
+  }
+}

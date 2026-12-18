@@ -1,0 +1,172 @@
+/* Visual reset for /beta only. The main site never gets the html.beta class.
+   Button chrome and its animations stay: rules skip button, buttonMain, lgb
+   and glint. Gallery and inquiry strips keep their scroll layout. */
+
+html.beta {
+  --bg: #ffffff;
+  --fg: #000000;
+  --muted: #222222;
+  --line: transparent;
+  --panel: transparent;
+  --glow-a: transparent;
+  --glow-b: transparent;
+  --glow-c: transparent;
+  --row-highlight: none;
+  --pastel-card: none;
+  --pastel-wash: none;
+  --page-edge: #ffffff;
+  --font-beta:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text",
+    "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-body: var(--font-beta);
+  --font-display: var(--font-beta);
+  max-width: none;
+  margin: 0;
+  background: #fff;
+  color: #000;
+  color-scheme: light;
+}
+
+html.beta body {
+  padding: 0;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-beta);
+}
+
+html.beta body::before {
+  display: none;
+}
+
+html.beta #home,
+html.beta #prices,
+html.beta #team,
+html.beta #karriere,
+html.beta #linksModal {
+  scroll-margin-top: 1rem;
+}
+
+html.beta .beta-plain {
+  padding: 1.25rem clamp(1.35rem, 6.5vw, 6rem) 4rem;
+  background: #fff;
+  color: #000;
+  font-family: inherit;
+}
+
+html.beta .beta-plain .SpaceSection {
+  height: 1rem;
+}
+
+html.beta .beta-plain :is(
+    div,
+    section,
+    article,
+    footer,
+    ul,
+    ol,
+    li,
+    p,
+    h1,
+    h2,
+    h3,
+    h4,
+    span,
+    picture,
+    figure,
+    a,
+    form,
+    fieldset,
+    legend,
+    label,
+    svg
+  ):not(button):not(button *):not([class*="button"]):not([class*="button"] *):not(
+    [class*="lgb"]
+  ):not([class*="lgb"] *):not([class*="glint"]):not([class*="hp"]):not(
+    [class*="hp"] *
+  ):not(.visually-hidden) {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: #000 !important;
+  font-family: inherit !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+}
+
+html.beta .beta-plain :is(div, section, article, li, a):not([class*="button"]):not(
+    [class*="lgb"]
+  ):not([class*="hp"])::before,
+html.beta .beta-plain :is(div, section, article, li, a):not([class*="button"]):not(
+    [class*="lgb"]
+  ):not([class*="hp"])::after {
+  background: none !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+html.beta .beta-plain :is(
+    div,
+    section,
+    article,
+    footer,
+    ul,
+    ol,
+    form,
+    fieldset,
+    picture
+  ):not([class*="track"]):not([class*="slide"]):not([class*="gallery"]):not(
+    [class*="strip"]
+  ):not([class*="slot"]):not([data-strip]):not([data-slot]):not(
+    [class*="button"]
+  ):not([class*="lgb"]):not([class*="hp"]) {
+  align-items: stretch !important;
+  text-align: left !important;
+}
+
+html.beta .beta-plain :is(h1, h2, h3, h4):not(.visually-hidden) {
+  font-weight: 600 !important;
+  line-height: 1.3 !important;
+  margin: 1.15rem 0 0.45rem !important;
+  text-align: left !important;
+}
+
+html.beta .beta-plain p {
+  margin: 0.35rem 0 0.75rem !important;
+  line-height: 1.5 !important;
+  max-width: 68ch;
+  text-align: left !important;
+}
+
+html.beta .beta-plain img {
+  max-width: 100%;
+  border-radius: 0 !important;
+}
+
+html.beta .beta-plain input,
+html.beta .beta-plain select,
+html.beta .beta-plain textarea {
+  font-family: inherit;
+  color: #000;
+  background: #fff;
+  border: 1px solid #000;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html.beta .beta-plain :not([class*="hp"]) > label input,
+html.beta .beta-plain :not([class*="hp"]) > label select,
+html.beta .beta-plain :not([class*="hp"]) > label textarea,
+html.beta .beta-plain input:not([type="checkbox"]):not([type="radio"]),
+html.beta .beta-plain select,
+html.beta .beta-plain textarea {
+  display: block;
+  width: 100%;
+  max-width: 32rem;
+  margin: 0.3rem 0 0.75rem;
+  padding: 0.45rem 0.55rem;
+}
