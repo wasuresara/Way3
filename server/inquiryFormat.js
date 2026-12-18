@@ -1,4 +1,6 @@
+import { t } from "../src/i18n.js";
 import {
+  HAIR_LENGTHS,
   formatMoney,
   offerings,
   present,
@@ -98,34 +100,93 @@ function catalogByName() {
         const line = present(offering.id, lengthId, lang);
         if (!line?.available || line.pending || !line.name) continue;
         const key = line.name.trim().toLowerCase();
-        if (!byName.has(key)) {
-          byName.set(key, { id: offering.id, lengthId });
-        }
+        const hit = { id: offering.id, lengthId };
+        if (!byName.has(key)) byName.set(key, hit);
+        const category = String(line.category || "")
+          .trim()
+          .toLowerCase();
+        if (category) byName.set(`${category}|${key}`, hit);
       }
     }
   }
   return byName;
 }
 
+const lengthNameKeys = new Set(
+  HAIR_LENGTHS.flatMap((item) =>
+    Object.values(item.label).map((text) => text.trim().toLowerCase()),
+  ),
+);
+
+function lengthFromLabel(label) {
+  const key = String(label || "")
+    .trim()
+    .toLowerCase();
+  if (!key) return "";
+  for (const item of HAIR_LENGTHS) {
+    for (const text of Object.values(item.label)) {
+      if (text.trim().toLowerCase() === key) return item.id;
+    }
+  }
+  return "";
+}
+
+function offeringById(id) {
+  return offerings.find((item) => item.id === id) || null;
+}
+
+function isPureLength(offering) {
+  if (!offering || offering.kind !== "length") return false;
+  const lengthId = offering.lengths?.[0] || "";
+  const de = present(offering.id, lengthId, "de");
+  return Boolean(de?.name && lengthNameKeys.has(de.name.trim().toLowerCase()));
+}
+
+function mentionsLength(name, lengthId) {
+  const text = String(name || "").toLowerCase();
+  if (lengthId === "extra") return text.includes("очень длинн");
+  if (lengthId === "long") {
+    return text.includes("длинн") && !text.includes("очень длинн");
+  }
+  if (lengthId === "medium") return text.includes("средн");
+  if (lengthId === "short") return text.includes("коротк");
+  return false;
+}
+
 function resolveRussian(line, record) {
-  const found = line?.name
-    ? catalogByName().get(String(line.name).trim().toLowerCase())
+  const nameKey = String(line?.name || "")
+    .trim()
+    .toLowerCase();
+  const categoryKey = String(line?.category || "")
+    .trim()
+    .toLowerCase();
+  const found = nameKey
+    ? catalogByName().get(
+        categoryKey ? `${categoryKey}|${nameKey}` : nameKey,
+      ) || catalogByName().get(nameKey)
     : null;
   const id = line?.id || found?.id || "";
-  const lengthId = line?.lengthId || record.hairLength || found?.lengthId || "";
+  const lengthId =
+    line?.lengthId ||
+    record.hairLength ||
+    lengthFromLabel(record.hairLengthLabel) ||
+    lengthFromLabel(line?.lengthLabel) ||
+    found?.lengthId ||
+    "";
   if (!id) return null;
   const ru = present(id, lengthId, "ru");
   if (!ru?.available || ru.pending) return null;
-  return { ...ru, lengthId };
+  return { ...ru, lengthId, offering: offeringById(id) };
 }
 
 function serviceText(ru) {
+  const offering = ru.offering;
   const short =
     ru.requiresLength && ru.lengthId ? SHORT_LENGTH[ru.lengthId] : "";
-  const name =
-    short && !String(ru.name).toLowerCase().includes(short)
-      ? `${ru.name} · ${short}`
-      : ru.name;
+  let name = ru.name;
+  if (offering?.label) name = t("ru", offering.label);
+  else if (isPureLength(offering)) name = ru.category;
+  if (short && !mentionsLength(name, ru.lengthId)) name = `${name} · ${short}`;
   return `✂️ ${name} — ${ru.priceText || "—"}`;
 }
 

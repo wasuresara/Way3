@@ -64,7 +64,7 @@ test("dialable phones become a tel link, and the message stays readable", () => 
   assert.doesNotMatch(rendered.text, /🏷/);
   assert.doesNotMatch(rendered.text, /📏/);
   assert.doesNotMatch(rendered.text, /Wunsch, keine verbindliche Buchung/);
-  assert.match(rendered.text, /✂️ Длинные \(до лопатки\) — от 63 €/);
+  assert.match(rendered.text, /✂️ Стрижка и укладка · длинные — от 63 €/);
   assert.match(rendered.text, /💶 итого от 63 €/);
   assert.match(rendered.text, /📞 \+491701112233 · ✉️ anna@example.com/);
   assert.match(rendered.text, /📅 Dienstag, 8\. Dezember 2026, 11:00 Uhr$/m);
@@ -118,7 +118,7 @@ test("several services are listed once, in Russian, with one total", () => {
     rendered.text,
     [
       "🇺🇦 Test",
-      "✂️ Средняя длина (до плеч) · средние — от 54 €",
+      "✂️ Стрижка и укладка · средние — от 54 €",
       "✂️ Мытьё и укладка феном — от 36 €",
       "💶 итого от 90 €",
       "📞 +4915111111111 · ✉️ test@example.com",
@@ -129,6 +129,41 @@ test("several services are listed once, in Russian, with one total", () => {
     ].join("\n"),
   );
   assert.match(rendered.html, /🇺🇦 <b>Test<\/b>/);
+});
+
+test("length is written once and the service type stays", () => {
+  const rendered = renderInquiry(
+    {
+      name: "Familie",
+      language: "de",
+      contactLanguage: "ru",
+      hairLength: "short",
+      date: "2026-12-21",
+      time: "12:00",
+      lines: [
+        { name: "Kurz, Maschine (bis zum Ohr)" },
+        { name: "Haarschnitt & Bart trimmen (kurz)" },
+        {
+          name: "Kinder bis 12 Jahre – Waschen, Schneiden & Föhnen (kurz, bis zum Ohr)",
+        },
+        { name: "Dauerwelle" },
+        { name: "Waschen & Föhnen" },
+        { name: "Glossing inkl. Schnitt & Styling" },
+      ],
+    },
+    new Date("2026-12-18T10:00:00Z"),
+  );
+  const services = rendered.text
+    .split("\n")
+    .filter((line) => line.startsWith("✂️"));
+  assert.deepEqual(services, [
+    "✂️ Короткие, машинкой (до уха) — от 45 €",
+    "✂️ Стрижка и коррекция бороды · короткие — от 60 €",
+    "✂️ Детская стрижка до 12 лет · короткие — от 45 €",
+    "✂️ Химическая завивка · короткие — от 120 €",
+    "✂️ Мытьё и укладка феном — от 36 €",
+    "✂️ Глоссинг со стрижкой и укладкой — от 99 €",
+  ]);
 });
 
 test("inquiries go to the admin and subscribed chats", async () => {
