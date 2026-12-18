@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { handleWebhook } from "../api/telegram-webhook.js";
+import { invalidateBotCommands } from "./botCommands.js";
 import { emptyWhitelist } from "./whitelist.js";
 
 const ENV = {
@@ -164,4 +165,46 @@ test("an unknown command points at /help, and help follows who is asking", async
   const before = replies.length;
   await run(message(999, "/delete Anna Berger", "annab"));
   assert.equal(replies.length, before);
+});
+
+test("help is answered before the command menu touches the database", async () => {
+  invalidateBotCommands();
+  const events = [];
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  let background = Promise.resolve();
+  const store = {
+    read: async () => {
+      events.push("read");
+      await gate;
+      return emptyWhitelist();
+    },
+    update: async (mutator) => mutator(emptyWhitelist()),
+  };
+  const pending = handleWebhook(request(message(111, "/help")), {
+    env: ENV,
+    fetch: async (url) => {
+      if (String(url).includes("sendMessage")) events.push("send");
+      return Response.json({ ok: true });
+    },
+    store,
+    waitUntil(promise) {
+      events.push("scheduled");
+      background = promise;
+    },
+  });
+  const response = await Promise.race([
+    pending,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error("reply waited on the menu")), 300),
+    ),
+  ]);
+  assert.equal(response.status, 200);
+  assert.equal(events[0], "send");
+  assert.ok(events.indexOf("send") < events.indexOf("read"));
+  release();
+  await background;
+  invalidateBotCommands();
 });

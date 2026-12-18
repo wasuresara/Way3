@@ -4,8 +4,10 @@ import { GENESIS, sealEvent, verifyEvents } from "./chain.js";
 import { canonicalStatus } from "./statuses.js";
 import { parsePeriod, summarise } from "./stats.js";
 import { historyEntries } from "./historyText.js";
+import { ALIAS_SCHEMA, CRM_SCHEMA } from "./crmSchema.js";
 import {
-  applyCrmSchema,
+  backfillAliases,
+  backfillClients,
   cancelPurgeNonce,
   clearInquiryRecord,
   countOperationalRows,
@@ -75,6 +77,15 @@ const SCHEMA = [
 
 const ready = new Map();
 
+// Bump when SCHEMA, CRM_SCHEMA or ALIAS_SCHEMA gains a statement.
+// A matching app_meta.schema_version skips DDL and the client backfill.
+const SCHEMA_VERSION = 1;
+
+const META_SQL = `CREATE TABLE IF NOT EXISTS app_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+)`;
+
 export function databaseUrl(env = process.env) {
   return String(env.DATABASE_URL || env.POSTGRES_URL || "").trim();
 }
@@ -92,14 +103,78 @@ function client(url) {
   return clients.get(url);
 }
 
+function missingRelation(error) {
+  if (error?.code === "42P01") return true;
+  return /does not exist/i.test(String(error?.message || ""));
+}
+
+function asBool(value) {
+  return value === true || value === "t" || value === "true";
+}
+
+export async function migrateSchema(sql) {
+  let version = 0;
+  try {
+    const rows = await sql`
+      SELECT value FROM app_meta WHERE key = ${"schema_version"}
+    `;
+    const raw = rows[0]?.value;
+    const parsed = raw == null ? 0 : Number(raw);
+    version = Number.isFinite(parsed) ? parsed : 0;
+  } catch (error) {
+    if (!missingRelation(error)) throw error;
+    version = 0;
+  }
+  if (version >= SCHEMA_VERSION) return;
+
+  const statements = [...SCHEMA, ...CRM_SCHEMA, ...ALIAS_SCHEMA, META_SQL];
+  const batch = statements.map((statement) => sql.query(statement));
+  try {
+    await sql.transaction(batch);
+  } catch (error) {
+    if (missingRelation(error)) throw error;
+    for (const statement of statements) await sql.query(statement);
+  }
+
+  if (version < 1) {
+    let needClients = true;
+    let needAliases = true;
+    try {
+      const rows = await sql`
+        SELECT
+          EXISTS (
+            SELECT 1 FROM inquiries
+            WHERE client_id IS NULL AND anonymised_at IS NULL
+          ) AS need_clients,
+          EXISTS (
+            SELECT 1 FROM clients c
+            WHERE c.deleted_at IS NULL
+              AND NOT EXISTS (
+                SELECT 1 FROM client_aliases a WHERE a.client_id = c.id
+              )
+          ) AS need_aliases
+      `;
+      needClients = asBool(rows[0]?.need_clients);
+      needAliases = asBool(rows[0]?.need_aliases);
+    } catch (error) {
+      if (!missingRelation(error)) throw error;
+    }
+    if (needClients) await backfillClients(sql);
+    if (needAliases) await backfillAliases(sql);
+  }
+
+  await sql`
+    INSERT INTO app_meta (key, value)
+    VALUES ('schema_version', ${String(SCHEMA_VERSION)})
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+  `;
+}
+
 async function ensureSchema(sql) {
   if (!ready.has(sql)) {
     ready.set(
       sql,
-      (async () => {
-        for (const statement of SCHEMA) await sql.query(statement);
-        await applyCrmSchema(sql);
-      })().catch((error) => {
+      migrateSchema(sql).catch((error) => {
         ready.delete(sql);
         throw error;
       }),
@@ -213,6 +288,40 @@ export function createNeonRepo(env = process.env) {
         SELECT username, chat_id, subscribed, can_delete FROM whitelist_users ORDER BY username
       `;
       return usersFromRows(rows);
+    },
+    async readMenuState() {
+      if (!(await gate())) return null;
+      const [userRows, metaRows] = await sql.transaction(
+        [
+          sql`
+            SELECT username, chat_id, subscribed, can_delete
+            FROM whitelist_users
+            ORDER BY username
+          `,
+          sql`SELECT value FROM app_meta WHERE key = ${"menu_snapshot"}`,
+        ],
+        { readOnly: true },
+      );
+      return {
+        users: usersFromRows(userRows).users,
+        menuSnapshot: metaRows[0]?.value || "",
+      };
+    },
+    async meta(key) {
+      if (!(await gate())) return null;
+      const rows = await sql`
+        SELECT value FROM app_meta WHERE key = ${key}
+      `;
+      return rows[0]?.value ?? null;
+    },
+    async setMeta(key, value) {
+      if (!(await gate())) return false;
+      await sql`
+        INSERT INTO app_meta (key, value)
+        VALUES (${key}, ${value})
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+      `;
+      return true;
     },
     async update(mutator) {
       if (!(await gate())) return null;
@@ -476,15 +585,20 @@ export function createNeonRepo(env = process.env) {
       if (!(await gate())) return null;
       const period = parsePeriod(arg, now);
       if (!period) return { error: "period" };
-      const clients = await sql`
-        SELECT COUNT(*)::int AS n FROM clients WHERE deleted_at IS NULL
-      `;
-      const rows = await sql`
-        SELECT i.client_id, i.created_at, i.status, i.anonymised_at,
-               c.deleted_at AS client_deleted
-        FROM inquiries i
-        LEFT JOIN clients c ON c.id = i.client_id
-      `;
+      const [clients, rows] = await sql.transaction(
+        [
+          sql`
+            SELECT COUNT(*)::int AS n FROM clients WHERE deleted_at IS NULL
+          `,
+          sql`
+            SELECT i.client_id, i.created_at, i.status, i.anonymised_at,
+                   c.deleted_at AS client_deleted
+            FROM inquiries i
+            LEFT JOIN clients c ON c.id = i.client_id
+          `,
+        ],
+        { readOnly: true },
+      );
       const report = summarise({
         clientCount: Number(clients[0]?.n || 0),
         from: period.from ? period.from.getTime() : null,

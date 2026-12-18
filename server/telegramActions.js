@@ -66,13 +66,15 @@ async function presentPurge(callback, deps) {
   const bot = String(env.TELEGRAM_BOT_TOKEN || "").trim();
   const chatId = callback.message?.chat?.id;
   const messageId = callback.message?.message_id;
+  const data = String(callback.data || "");
+  const chatType = callback.message?.chat?.type;
   let outcome = null;
   try {
     outcome = await resolvePurgeCallback({
-      data: String(callback.data || ""),
+      data,
       chatId,
       fromId: callback.from?.id,
-      chatType: callback.message?.chat?.type,
+      chatType,
       env,
       repo,
       now: deps.now,
@@ -89,12 +91,13 @@ async function presentPurge(callback, deps) {
     );
     return;
   }
+  const ack = answer(fetchImpl, bot, callback.id, outcome.answer || "");
   if (outcome.editText && messageId != null) {
     await editMessage(fetchImpl, bot, chatId, messageId, outcome.editText, {
       inline_keyboard: [],
     });
   }
-  await answer(fetchImpl, bot, callback.id, outcome.answer || "");
+  await ack;
 }
 
 export async function handleCallback(callback, deps) {
@@ -129,6 +132,7 @@ export async function handleCallback(callback, deps) {
 
   const history = /^hi:([a-f0-9]{8})$/.exec(data);
   if (history) {
+    const ack = answer(fetchImpl, token, callback.id, "");
     const events = await repo.history(history[1]);
     await deliverHistory({
       fetchImpl,
@@ -138,7 +142,7 @@ export async function handleCallback(callback, deps) {
       events,
       repo,
     });
-    await answer(fetchImpl, token, callback.id, "");
+    await ack;
     return;
   }
 
@@ -157,37 +161,43 @@ export async function handleCallback(callback, deps) {
   }
   const at = new Date().toISOString();
   const actor = actorName(callback.from);
+  const ack = answer(fetchImpl, token, callback.id, statusLabel(next));
   const saved = await repo.setStatus(inquiryId, next, actor, at);
   if (!saved) {
+    await ack;
     await answer(fetchImpl, token, callback.id, "Не удалось обновить.");
     return;
   }
-  const inquiry = await repo.getInquiry(inquiryId);
+  const [inquiry, messages] = await Promise.all([
+    repo.getInquiry(inquiryId),
+    repo.listMessages(inquiryId),
+  ]);
   const rendered = renderInquiry(
     statusRecord(inquiry, next, actor, at),
     new Date(inquiry.createdAt),
   );
   const secret = linkSecret(env);
   const origin = requestOrigin(deps.request, env);
-  const messages = await repo.listMessages(inquiryId);
-  for (const message of messages) {
-    const markup = inquiryKeyboard({
-      origin,
-      secret,
-      inquiryId,
-      record: inquiry,
-      chatId: message.chatId,
-    });
-    await editMessage(
-      fetchImpl,
-      token,
-      message.chatId,
-      message.messageId,
-      rendered.html,
-      markup,
-    );
-  }
-  await answer(fetchImpl, token, callback.id, statusLabel(next));
+  await Promise.all(
+    messages.map((message) => {
+      const markup = inquiryKeyboard({
+        origin,
+        secret,
+        inquiryId,
+        record: inquiry,
+        chatId: message.chatId,
+      });
+      return editMessage(
+        fetchImpl,
+        token,
+        message.chatId,
+        message.messageId,
+        rendered.html,
+        markup,
+      );
+    }),
+  );
+  await ack;
 }
 
 async function eraseAllowed(chatId, env, repo) {
@@ -218,12 +228,13 @@ async function handleDecision(callback, deps, action, token) {
   if (!decision.ok) {
     const note =
       decision.reason === "cancelled" ? "Abgebrochen." : "Nicht mehr gültig.";
+    const ack = answer(fetchImpl, bot, callback.id, note);
     if (decision.reason === "cancelled" && promptId) {
       await editMessage(fetchImpl, bot, chatId, promptId, "Abgebrochen.", {
         inline_keyboard: [],
       });
     }
-    await answer(fetchImpl, bot, callback.id, note);
+    await ack;
     return;
   }
   const at = new Date().toISOString();
@@ -241,26 +252,33 @@ async function handleDecision(callback, deps, action, token) {
     await answer(fetchImpl, bot, callback.id, "Nicht gelöscht.");
     return;
   }
+  const ack = answer(fetchImpl, bot, callback.id, "Gelöscht.");
   const notice = erasedNotice(actor, at);
+  const edits = [];
   for (const message of result.messages || []) {
-    await editMessage(
-      fetchImpl,
-      bot,
-      message.chatId,
-      message.messageId,
-      notice.html,
-      { inline_keyboard: [] },
+    edits.push(
+      editMessage(
+        fetchImpl,
+        bot,
+        message.chatId,
+        message.messageId,
+        notice.html,
+        { inline_keyboard: [] },
+      ),
     );
   }
   if (promptId) {
-    await editMessage(
-      fetchImpl,
-      bot,
-      chatId,
-      promptId,
-      decision.kind === "clear" ? "Anfrage geleert." : "Kunde gelöscht.",
-      { inline_keyboard: [] },
+    edits.push(
+      editMessage(
+        fetchImpl,
+        bot,
+        chatId,
+        promptId,
+        decision.kind === "clear" ? "Anfrage geleert." : "Kunde gelöscht.",
+        { inline_keyboard: [] },
+      ),
     );
   }
-  await answer(fetchImpl, bot, callback.id, "Gelöscht.");
+  await Promise.all(edits);
+  await ack;
 }

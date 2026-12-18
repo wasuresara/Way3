@@ -11,7 +11,7 @@ import {
   planAlternates,
   strongName,
 } from "./clients.js";
-import { ALIAS_SCHEMA, CRM_SCHEMA, VISIT_SQL } from "./crmSchema.js";
+import { VISIT_SQL } from "./crmSchema.js";
 import { purgeTransactionSql } from "./purge.js";
 
 function mapCandidate(row) {
@@ -45,16 +45,17 @@ function mapAlias(row) {
 
 async function withAliases(sql, clients) {
   if (!clients.length) return clients;
-  const aliases = [];
-  for (const client of clients) {
-    aliases.push(
-      ...(await sql`
+  const batches = await sql.transaction(
+    clients.map(
+      (client) => sql`
         SELECT client_id, kind, key, value, first_seen, last_seen
         FROM client_aliases
         WHERE client_id = ${client.id}
-      `),
-    );
-  }
+      `,
+    ),
+    { readOnly: true },
+  );
+  const aliases = batches.flat();
   const byId = new Map();
   for (const row of aliases) {
     const list = byId.get(row.client_id) || [];
@@ -68,80 +69,67 @@ async function withAliases(sql, clients) {
 }
 
 async function loadCandidates(sql, incoming) {
-  const rows = [];
+  const jobs = [];
   if (incoming.phoneKey) {
-    rows.push(
-      ...(await sql`
+    jobs.push(sql`
+      SELECT * FROM clients
+      WHERE deleted_at IS NULL AND phone_key = ${incoming.phoneKey}
+    `);
+    jobs.push(sql`
+      SELECT c.* FROM clients c
+      JOIN client_aliases a ON a.client_id = c.id
+      WHERE c.deleted_at IS NULL
+        AND a.kind = 'phone'
+        AND a.key = ${incoming.phoneKey}
+    `);
+    if (incoming.phoneKey.length >= 8) {
+      const pattern = `%${incoming.phoneKey}`;
+      jobs.push(sql`
         SELECT * FROM clients
-        WHERE deleted_at IS NULL AND phone_key = ${incoming.phoneKey}
-      `),
-    );
-    rows.push(
-      ...(await sql`
+        WHERE deleted_at IS NULL AND phone_key LIKE ${pattern}
+        LIMIT 8
+      `);
+      jobs.push(sql`
         SELECT c.* FROM clients c
         JOIN client_aliases a ON a.client_id = c.id
         WHERE c.deleted_at IS NULL
           AND a.kind = 'phone'
-          AND a.key = ${incoming.phoneKey}
-      `),
-    );
-    if (incoming.phoneKey.length >= 8) {
-      const pattern = `%${incoming.phoneKey}`;
-      rows.push(
-        ...(await sql`
-          SELECT * FROM clients
-          WHERE deleted_at IS NULL AND phone_key LIKE ${pattern}
-          LIMIT 8
-        `),
-      );
-      rows.push(
-        ...(await sql`
-          SELECT c.* FROM clients c
-          JOIN client_aliases a ON a.client_id = c.id
-          WHERE c.deleted_at IS NULL
-            AND a.kind = 'phone'
-            AND a.key LIKE ${pattern}
-          LIMIT 8
-        `),
-      );
+          AND a.key LIKE ${pattern}
+        LIMIT 8
+      `);
     }
   }
   if (incoming.emailKey) {
-    rows.push(
-      ...(await sql`
-        SELECT * FROM clients
-        WHERE deleted_at IS NULL AND email_key = ${incoming.emailKey}
-      `),
-    );
-    rows.push(
-      ...(await sql`
-        SELECT c.* FROM clients c
-        JOIN client_aliases a ON a.client_id = c.id
-        WHERE c.deleted_at IS NULL
-          AND a.kind = 'email'
-          AND a.key = ${incoming.emailKey}
-      `),
-    );
+    jobs.push(sql`
+      SELECT * FROM clients
+      WHERE deleted_at IS NULL AND email_key = ${incoming.emailKey}
+    `);
+    jobs.push(sql`
+      SELECT c.* FROM clients c
+      JOIN client_aliases a ON a.client_id = c.id
+      WHERE c.deleted_at IS NULL
+        AND a.kind = 'email'
+        AND a.key = ${incoming.emailKey}
+    `);
   }
   if (strongName(incoming.nameKey)) {
-    rows.push(
-      ...(await sql`
-        SELECT * FROM clients
-        WHERE deleted_at IS NULL AND name_key = ${incoming.nameKey}
-      `),
-    );
-    rows.push(
-      ...(await sql`
-        SELECT c.* FROM clients c
-        JOIN client_aliases a ON a.client_id = c.id
-        WHERE c.deleted_at IS NULL
-          AND a.kind = 'name'
-          AND a.key = ${incoming.nameKey}
-      `),
-    );
+    jobs.push(sql`
+      SELECT * FROM clients
+      WHERE deleted_at IS NULL AND name_key = ${incoming.nameKey}
+    `);
+    jobs.push(sql`
+      SELECT c.* FROM clients c
+      JOIN client_aliases a ON a.client_id = c.id
+      WHERE c.deleted_at IS NULL
+        AND a.kind = 'name'
+        AND a.key = ${incoming.nameKey}
+    `);
   }
+  const groups = jobs.length
+    ? await sql.transaction(jobs, { readOnly: true })
+    : [];
   const byId = new Map();
-  for (const row of rows) byId.set(row.id, mapCandidate(row));
+  for (const row of groups.flat()) byId.set(row.id, mapCandidate(row));
   return withAliases(sql, [...byId.values()]);
 }
 
@@ -373,13 +361,6 @@ function aliasRowsFromContact(record, seenAt) {
     });
   }
   return rows;
-}
-
-export async function applyCrmSchema(sql) {
-  for (const statement of CRM_SCHEMA) await sql.query(statement);
-  for (const statement of ALIAS_SCHEMA) await sql.query(statement);
-  await backfillClients(sql);
-  await backfillAliases(sql);
 }
 
 function likePattern(name) {

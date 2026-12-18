@@ -51,3 +51,9 @@ CREATE TABLE IF NOT EXISTS inquiry_events (
 
 CREATE INDEX IF NOT EXISTS inquiry_events_inquiry_idx
   ON inquiry_events (inquiry_id, seq);
+
+-- Schema version and the last command-menu snapshot. Not client data.
+CREATE TABLE IF NOT EXISTS app_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);

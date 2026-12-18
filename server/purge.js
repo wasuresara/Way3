@@ -3,8 +3,9 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 // Tables created in db/*.sql.
 // Purged: every client, alternate contact, inquiry, status change and the
 // hash-chained log. Kept: the team whitelist (can_delete is the "+" right
-// on that table) and the short-lived confirmation rows in pending_actions.
-// There is no separate admin-settings table. inquiry_events holds both
+// on that table), the short-lived confirmation rows in pending_actions,
+// and app_meta (schema version and the command-menu snapshot).
+// inquiry_events holds both
 // status changes and the hash chain; seq is assigned in the app, so an
 // empty table makes the next event seq 1 and /verify accepts the chain.
 export const PURGE_TABLES = [
@@ -16,7 +17,7 @@ export const PURGE_TABLES = [
   "clients",
 ];
 
-export const KEPT_TABLES = ["whitelist_users", "pending_actions"];
+export const KEPT_TABLES = ["whitelist_users", "pending_actions", "app_meta"];
 
 export const PURGE_TTL_SEC = 5 * 60;
 

@@ -12,9 +12,14 @@ import {
 } from "./clients.js";
 import {
   COMMANDS,
+  adminAppUrl,
+  commandSnapshot,
   helpText,
+  invalidateBotCommands,
+  menuCacheWarm,
   menuCommands,
   syncBotCommands,
+  syncMenuFromStore,
 } from "./botCommands.js";
 import {
   confirmKeyboard,
@@ -25,7 +30,7 @@ import {
 import { inquiryKeyboard } from "./keyboard.js";
 import { renderInquiry } from "./inquiryFormat.js";
 import { ALIAS_SCHEMA, CRM_SCHEMA, VISIT_SQL } from "./crmSchema.js";
-import { retentionMonths } from "./repo.js";
+import { migrateSchema, retentionMonths } from "./repo.js";
 import { handleStaffCommand } from "./staffCommands.js";
 import { parsePeriod, summarise } from "./stats.js";
 import { canonicalStatus, STATUS_LABEL } from "./statuses.js";
@@ -421,6 +426,7 @@ test("a legacy not-booked tap is stored as in progress", async () => {
     listMessages: async () => [{ chatId: "111", messageId: 9 }],
   };
   const bodies = [];
+  const urls = [];
   await handleCallback(
     {
       id: "cb",
@@ -430,7 +436,8 @@ test("a legacy not-booked tap is stored as in progress", async () => {
     },
     {
       env: { TELEGRAM_BOT_TOKEN: "token", TELEGRAM_CHAT_ID: "111" },
-      fetchImpl: async (_url, options) => {
+      fetchImpl: async (url, options) => {
+        urls.push(String(url));
         bodies.push(JSON.parse(options.body));
         return Response.json({ ok: true });
       },
@@ -442,6 +449,9 @@ test("a legacy not-booked tap is stored as in progress", async () => {
   assert.ok(
     bodies.some((body) => String(body.text || "").includes("🟡 В обработке")),
   );
+  const answered = urls.findIndex((url) => url.includes("answerCallbackQuery"));
+  const edited = urls.findIndex((url) => url.includes("editMessageText"));
+  assert.ok(answered !== -1 && edited !== -1 && answered < edited);
 });
 
 test("a confirmation without + does not delete", async () => {
@@ -704,4 +714,104 @@ test("the checked-in sql matches the migration the server runs", () => {
       statement.slice(0, 60),
     );
   }
+});
+
+function migrationSql({ missing = false, version = null, pending = {} } = {}) {
+  const calls = [];
+  const sql = (strings) => {
+    const text = strings.join("?");
+    calls.push(text);
+    if (text.includes("SELECT") && text.includes("FROM app_meta")) {
+      if (missing) {
+        const error = new Error('relation "app_meta" does not exist');
+        error.code = "42P01";
+        return Promise.reject(error);
+      }
+      return Promise.resolve(
+        version == null ? [] : [{ value: String(version) }],
+      );
+    }
+    if (text.includes("need_clients")) {
+      return Promise.resolve([
+        {
+          need_clients: Boolean(pending.clients),
+          need_aliases: Boolean(pending.aliases),
+        },
+      ]);
+    }
+    return Promise.resolve([]);
+  };
+  sql.query = (text) => {
+    calls.push(text);
+    return Promise.resolve([]);
+  };
+  sql.transaction = async (queries) => {
+    calls.push(`batch:${queries.length}`);
+    for (const query of queries) await query;
+    return [];
+  };
+  sql.calls = calls;
+  return sql;
+}
+
+test("schema setup is skipped once the version marker is current", async () => {
+  const sql = migrationSql({ version: 1 });
+  await migrateSchema(sql);
+  assert.equal(
+    sql.calls.some((call) => String(call).startsWith("batch:")),
+    false,
+  );
+  assert.equal(
+    sql.calls.some((call) => String(call).includes("need_clients")),
+    false,
+  );
+});
+
+test("schema setup batches DDL and skips a finished backfill", async () => {
+  const sql = migrationSql({ missing: true });
+  await migrateSchema(sql);
+  const batch = sql.calls.find((call) => String(call).startsWith("batch:"));
+  const count = Number(String(batch).slice("batch:".length));
+  assert.ok(count >= 19);
+  assert.equal(
+    sql.calls.filter((call) => String(call).includes("app_meta")).length > 0,
+    true,
+  );
+  assert.equal(
+    sql.calls.some((call) => String(call).includes("ROW_NUMBER")),
+    false,
+  );
+});
+
+test("schema setup still backfills clients that were never linked", async () => {
+  const sql = migrationSql({ missing: true, pending: { clients: true } });
+  await migrateSchema(sql);
+  assert.equal(
+    sql.calls.some((call) => String(call).includes("ROW_NUMBER")),
+    true,
+  );
+});
+
+test("an unchanged menu snapshot does not call Telegram", async () => {
+  invalidateBotCommands();
+  const users = {
+    annab: { chatId: "333", subscribed: true, canDelete: false },
+  };
+  const env = { TELEGRAM_BOT_TOKEN: "token", TELEGRAM_CHAT_ID: "111" };
+  const key = commandSnapshot("111", users, adminAppUrl(env));
+  let calls = 0;
+  await syncMenuFromStore({
+    fetchImpl: async () => {
+      calls += 1;
+      return Response.json({ ok: true });
+    },
+    env,
+    store: {
+      read: async () => ({ users }),
+      meta: async () => key,
+    },
+  });
+  assert.equal(calls, 0);
+  assert.equal(menuCacheWarm(), true);
+  invalidateBotCommands();
 });
