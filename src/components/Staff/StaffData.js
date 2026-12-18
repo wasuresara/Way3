@@ -211,13 +211,12 @@ export const betaOnlyMembers = [
     name: "Anna",
     works: [],
     role: {
-      de: "Empfangsleiterin",
+      de: "Empfangsleitung",
       en: "Front desk manager",
       uk: "Менеджерка рецепції",
       ru: "Менеджер ресепшена",
       pl: "Kierowniczka recepcji",
     },
-    tags: { de: [], en: [], uk: [], ru: [], pl: [] },
   },
 ];
 
