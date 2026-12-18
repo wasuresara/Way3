@@ -57,24 +57,56 @@ test("dialable phones become a tel link, and the message stays readable", () => 
     },
     new Date("2026-12-07T08:30:00Z"),
   );
-  assert.match(rendered.text, /Name: Anna <b>/);
-  assert.match(rendered.text, /Telefon: \+491701112233/);
-  assert.match(rendered.text, /🗣 Язык клиента: 🇬🇧 English\n\nLeistungen:/);
-  assert.ok(
-    rendered.text.indexOf("Язык клиента") < rendered.text.indexOf("Name:"),
+  const lines = rendered.text.split("\n");
+  assert.equal(lines[0], "Anna <b>");
+  assert.equal(lines[1], "🇬🇧 English");
+  assert.equal(rendered.text.includes("\n\n"), false);
+  assert.match(rendered.text, /📞 \+491701112233 · ✉️ anna@example.com/);
+  assert.match(rendered.text, /🏷 Haarschnitt & Styling/);
+  assert.match(rendered.text, /📏 Lang \(bis zum Schulterblatt\) · 💶 ab 63 €/);
+  assert.match(
+    rendered.text,
+    /📅 .+11:00 Uhr · Wunsch, keine verbindliche Buchung\./,
   );
-  assert.match(rendered.text, /Sprache der Seite: English/);
-  assert.match(rendered.text, /Kategorie: Haarschnitt & Styling/);
-  assert.match(rendered.text, /Haarlänge: Lang/);
-  assert.match(rendered.text, /Wunschtermin:/);
   assert.doesNotMatch(rendered.text, /Treatwell/i);
   assert.doesNotMatch(rendered.html, /Treatwell/i);
-  assert.match(rendered.text, /11:00 Uhr/);
-  assert.match(rendered.text, /Schätzung: ab 63 €/);
-  assert.match(rendered.text, /Europe\/Berlin/);
+  assert.match(rendered.text, /📥 .+Europe\/Berlin/);
   assert.match(rendered.htmlTel, /href="tel:\+491701112233"/);
-  assert.match(rendered.html, /Anna &lt;b&gt;/);
+  assert.doesNotMatch(rendered.html, /href="tel:/);
+  assert.match(rendered.html, /<b>Anna &lt;b&gt;<\/b>/);
   assert.doesNotMatch(rendered.html, /Anna <b>/);
+});
+
+test("the contact language leads when it differs from the site language", () => {
+  const rendered = renderInquiry(
+    {
+      name: "Anna",
+      email: "anna@example.com",
+      phone: "",
+      language: "pl",
+      contactLanguage: "uk",
+      hairLengthLabel: "",
+      date: "2026-12-08",
+      time: "11:00",
+      categories: [],
+      lines: [],
+      estimate: "—",
+      visitNo: 3,
+      statusLabel: "🟢 Записан",
+      statusActor: "@annab",
+      statusWhen: "07.12.2026, 11:04 Uhr (Europe/Berlin)",
+    },
+    new Date("2026-12-07T08:30:00Z"),
+  );
+  const lines = rendered.text.split("\n");
+  assert.equal(lines[0], "Anna");
+  assert.equal(lines[1], "🇺🇦 Українська · Seite: Polski");
+  assert.match(rendered.text, /🔁 Bekannter Gast, Anfrage 3/);
+  assert.match(
+    rendered.text,
+    /🟢 Записан · @annab · 07\.12\.2026, 11:04 Uhr \(Europe\/Berlin\)/,
+  );
+  assert.equal(rendered.text.includes("\n\n"), false);
 });
 
 test("inquiries go to the admin and subscribed chats", async () => {
@@ -96,7 +128,8 @@ test("inquiries go to the admin and subscribed chats", async () => {
     ["111", "222"],
   );
   assert.match(calls[0].url, /api\.telegram\.org\/bottoken\/sendMessage/);
-  assert.match(calls[0].body.text, /Schätzung:<\/b> ab 279 €/);
+  assert.match(calls[0].body.text, /<b>Anna<\/b>\n🇩🇪 Deutsch\n/);
+  assert.match(calls[0].body.text, /💶 ab 279 €/);
   assert.equal(
     calls.some((call) => String(call.url).includes("web3forms")),
     false,
@@ -121,7 +154,8 @@ test("missing Telegram env falls back to Web3Forms", async () => {
   assert.equal(response.status, 200);
   assert.equal(calls.length, 1);
   assert.match(calls[0].url, /web3forms/);
-  assert.match(calls[0].body.message, /Haarlänge/);
+  assert.match(calls[0].body.message, /📏/);
+  assert.match(calls[0].body.message, /Anna/);
   assert.equal(calls[0].body.access_key.includes("token"), false);
 });
 
