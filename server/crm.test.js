@@ -631,9 +631,13 @@ test("help lists every command in groups, and the menu is scoped", async () => {
   assert.ok(admin.includes("grant"));
   assert.ok(admin.includes("add"));
   assert.ok(admin.includes("purge"));
-  assert.ok(admin.includes("all"));
-  assert.equal(staff.includes("all"), false);
-  assert.equal(plus.includes("all"), false);
+  assert.ok(admin.includes("message"));
+  assert.ok(admin.includes("info"));
+  assert.equal(staff.includes("message"), false);
+  assert.equal(staff.includes("info"), false);
+  assert.equal(plus.includes("message"), false);
+  assert.equal(plus.includes("info"), false);
+  assert.equal(admin.includes("all"), false);
   assert.equal(staff.includes("purge"), false);
   assert.equal(plus.includes("purge"), false);
 

@@ -286,7 +286,7 @@ test("admin /stop pauses inquiry delivery and /start resumes it", async () => {
   assert.match(replies.at(-1), /schon jede Anfrage/);
 });
 
-test("only the admin can broadcast, and only to people receiving inquiries", async () => {
+test("/message and /info broadcast only from the admin", async () => {
   const store = memoryStore({
     version: 1,
     adminPaused: true,
@@ -311,27 +311,37 @@ test("only the admin can broadcast, and only to people receiving inquiries", asy
     });
 
   const before = sent.length;
-  await run(message(222, "/all Hallo", "lena"));
+  await run(message(222, "/message Hallo", "lena"));
+  await run(message(222, "/Info Hallo", "lena"));
   assert.equal(sent.length, before);
 
-  await run(message(111, "/all"));
-  assert.equal(sent.at(-1).text, "Так: /all Text");
-  assert.equal(sent.at(-1).chat_id, 111);
+  await run(message(111, "/message"));
+  assert.equal(sent.at(-1).text, "Так: /message Text");
+  await run(message(111, "/info"));
+  assert.equal(sent.at(-1).text, "Так: /info Text");
 
-  await run(message(111, "/all Bitte <b>heute</b> & morgen"));
-  const broadcasts = sent.filter(
-    (item) => item.parse_mode === "HTML" && item.chat_id !== 111,
+  await run(message(111, "/Message Bitte <b>heute</b> & morgen"));
+  const messages = sent.filter(
+    (item) => item.parse_mode === "HTML" && String(item.chat_id) !== "111",
   );
   assert.deepEqual(
-    broadcasts.map((item) => String(item.chat_id)),
+    messages.map((item) => String(item.chat_id)),
     ["222"],
   );
-  assert.match(broadcasts[0].text, /📢 Сообщение от администратора:/);
-  assert.match(
-    broadcasts[0].text,
-    /Bitte &lt;b&gt;heute&lt;\/b&gt; &amp; morgen/,
+  assert.equal(
+    messages[0].text,
+    "Message: Bitte &lt;b&gt;heute&lt;/b&gt; &amp; morgen",
   );
-  assert.doesNotMatch(broadcasts[0].text, /<b>heute<\/b>/);
+  assert.doesNotMatch(messages[0].text, /Сообщение от администратора/);
   assert.equal(sent.at(-1).chat_id, 111);
+  assert.match(sent.at(-1).text, /Gesendet an 1 Person/);
+
+  await run(message(111, "/Info Morgen geschlossen"));
+  const infos = sent.filter((item) =>
+    String(item.text || "").startsWith("Info:"),
+  );
+  assert.equal(infos.length, 1);
+  assert.equal(String(infos[0].chat_id), "222");
+  assert.equal(infos[0].text, "Info: Morgen geschlossen");
   assert.match(sent.at(-1).text, /Gesendet an 1 Person/);
 });

@@ -50,7 +50,8 @@ const COPY = {
   adminAlreadyPaused:
     "Dieser Chat ist schon pausiert und erhält keine Anfragen.",
   addDenied: "Nur der Admin oder jemand mit + kann Personen freischalten.",
-  allUsage: "Так: /all Text",
+  messageUsage: "Так: /message Text",
+  infoUsage: "Так: /info Text",
   stopped: "Du erhältst keine Anfragen mehr. Mit /start geht es wieder an.",
   already: "Du erhältst gerade keine Anfragen. Mit /start geht es wieder an.",
   store:
@@ -70,12 +71,12 @@ function json(body, status) {
   });
 }
 
-function broadcastHtml(text) {
+function broadcastHtml(label, text) {
   const safe = String(text)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
-  return `<b>📢 Сообщение от администратора:</b>\n${safe}`;
+  return `${label}: ${safe}`;
 }
 
 function isAdmin(chatId, env) {
@@ -379,11 +380,11 @@ export async function handleWebhook(request, deps = {}) {
     return done();
   }
 
-  if (command.name === "all") {
+  if (command.name === "message" || command.name === "info") {
     if (!isAdmin(chatId, env)) return done();
     const text = String(command.arg || "").trim();
     if (!text) {
-      await say(COPY.allUsage);
+      await say(command.name === "info" ? COPY.infoUsage : COPY.messageUsage);
       return done();
     }
     let data = null;
@@ -399,7 +400,8 @@ export async function handleWebhook(request, deps = {}) {
     const adminId = String(env.TELEGRAM_CHAT_ID || "").trim();
     const ids = subscriberChatIds(data).filter((id) => id !== adminId);
     const token = String(env.TELEGRAM_BOT_TOKEN || "").trim();
-    const body = broadcastHtml(text);
+    const label = command.name === "info" ? "Info" : "Message";
+    const body = broadcastHtml(label, text);
     let sent = 0;
     for (const id of ids) {
       const result = await sendTelegramText(fetchImpl, token, id, body, {
