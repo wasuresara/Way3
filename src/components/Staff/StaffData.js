@@ -206,6 +206,18 @@ export const betaOnlyMembers = [
       pl: "Dla mnie paznokcie to więcej niż tylko manicure — są wyrazem twojej osobowości. Jako artystka w swoim rzemiośle łączę precyzję, kreatywność i miłość do detalu, żeby tworzyć indywidualne designy paznokci, które idealnie do ciebie pasują. Elegancko, subtelnie albo niecodziennie — razem stworzymy coś wyjątkowego, co podkreśli twoją niepowtarzalność.\nJuż się cieszę, że zamienię twoje paznokcie w małe dzieła sztuki! 🤍",
     },
   },
+  {
+    id: "anna",
+    name: "Anna",
+    works: [],
+    role: {
+      de: "Empfangsleitung",
+      en: "Front desk manager",
+      uk: "Менеджерка рецепції",
+      ru: "Менеджер ресепшена",
+      pl: "Kierowniczka recepcji",
+    },
+  },
 ];
 
 const allInclusiveTags = new Set([
