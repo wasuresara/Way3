@@ -225,9 +225,11 @@ function Staff({ language = "de", gallery = false }) {
                       ),
                     )}
                   </ul>
-                  <p className={s.about}>
-                    {member.description[language] || member.description.de}
-                  </p>
+                  {member.description && (
+                    <p className={s.about}>
+                      {member.description[language] || member.description.de}
+                    </p>
+                  )}
                   {gallery && hasWorks(member) && (
                     <button
                       type="button"
