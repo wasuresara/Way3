@@ -398,7 +398,8 @@ export async function handleWebhook(request, deps = {}) {
       return done();
     }
     const adminId = String(env.TELEGRAM_CHAT_ID || "").trim();
-    const ids = subscriberChatIds(data).filter((id) => id !== adminId);
+    const ids = subscriberChatIds(data);
+    if (adminId && !ids.includes(adminId)) ids.push(adminId);
     const token = String(env.TELEGRAM_BOT_TOKEN || "").trim();
     const label = command.name === "info" ? "Info" : "Message";
     const body = broadcastHtml(label, text);

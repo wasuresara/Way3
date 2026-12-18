@@ -322,26 +322,57 @@ test("/message and /info broadcast only from the admin", async () => {
 
   await run(message(111, "/Message Bitte <b>heute</b> & morgen"));
   const messages = sent.filter(
-    (item) => item.parse_mode === "HTML" && String(item.chat_id) !== "111",
+    (item) =>
+      item.parse_mode === "HTML" &&
+      String(item.text || "").startsWith("Message:"),
   );
-  assert.deepEqual(
-    messages.map((item) => String(item.chat_id)),
-    ["222"],
-  );
+  assert.deepEqual(messages.map((item) => String(item.chat_id)).sort(), [
+    "111",
+    "222",
+  ]);
   assert.equal(
     messages[0].text,
     "Message: Bitte &lt;b&gt;heute&lt;/b&gt; &amp; morgen",
   );
+  assert.equal(messages[0].text, messages[1].text);
   assert.doesNotMatch(messages[0].text, /Сообщение от администратора/);
   assert.equal(sent.at(-1).chat_id, 111);
-  assert.match(sent.at(-1).text, /Gesendet an 1 Person/);
+  assert.match(sent.at(-1).text, /Gesendet an 2 Personen/);
 
   await run(message(111, "/Info Morgen geschlossen"));
   const infos = sent.filter((item) =>
     String(item.text || "").startsWith("Info:"),
   );
-  assert.equal(infos.length, 1);
-  assert.equal(String(infos[0].chat_id), "222");
+  assert.deepEqual(infos.map((item) => String(item.chat_id)).sort(), [
+    "111",
+    "222",
+  ]);
   assert.equal(infos[0].text, "Info: Morgen geschlossen");
-  assert.match(sent.at(-1).text, /Gesendet an 1 Person/);
+  assert.match(sent.at(-1).text, /Gesendet an 2 Personen/);
+});
+
+test("the admin still receives a broadcast while inquiries are paused", async () => {
+  const store = memoryStore({
+    version: 1,
+    adminPaused: true,
+    users: {
+      lena: { chatId: "222", subscribed: true, canDelete: false },
+    },
+  });
+  const sent = [];
+  await handleWebhook(request(message(111, "/message Hallo")), {
+    env: ENV,
+    fetch: async (_url, options) => {
+      sent.push(JSON.parse(options.body));
+      return Response.json({ ok: true });
+    },
+    store,
+    syncCommands: false,
+  });
+  const copies = sent.filter((item) => item.text === "Message: Hallo");
+  assert.deepEqual(copies.map((item) => String(item.chat_id)).sort(), [
+    "111",
+    "222",
+  ]);
+  assert.match(sent.at(-1).text, /Gesendet an 2 Personen/);
 });
