@@ -208,3 +208,80 @@ test("help is answered before the command menu touches the database", async () =
   await background;
   invalidateBotCommands();
 });
+
+test("only the admin or someone with + can add to the whitelist", async () => {
+  const store = memoryStore({
+    version: 1,
+    adminPaused: false,
+    users: {
+      lena: { chatId: "222", subscribed: true, canDelete: false },
+      ed: { chatId: "333", subscribed: false, canDelete: true },
+    },
+  });
+  const replies = [];
+  const run = (body) =>
+    handleWebhook(request(body), {
+      env: ENV,
+      fetch: async (_url, options) => {
+        replies.push(JSON.parse(options.body).text);
+        return Response.json({ ok: true });
+      },
+      store,
+      syncCommands: false,
+    });
+
+  await run(message(222, "/add @marta", "lena"));
+  assert.match(replies.at(-1), /mit \+/);
+  assert.equal(store.snapshot().users.marta, undefined);
+
+  await run(message(444, "/add @marta", "stranger"));
+  assert.equal(store.snapshot().users.marta, undefined);
+  assert.equal(replies.length, 1);
+
+  await run(message(333, "/add @marta", "ed"));
+  assert.equal(store.snapshot().users.marta.canDelete, false);
+  assert.match(replies.at(-1), /@marta ist freigeschaltet/);
+
+  await run(message(222, "/remove @marta", "lena"));
+  assert.ok(store.snapshot().users.marta);
+  await run(message(333, "/grant @marta", "ed"));
+  assert.equal(store.snapshot().users.marta.canDelete, false);
+});
+
+test("admin /stop pauses inquiry delivery and /start resumes it", async () => {
+  const store = memoryStore(emptyWhitelist());
+  const replies = [];
+  const run = (body) =>
+    handleWebhook(request(body), {
+      env: ENV,
+      fetch: async (_url, options) => {
+        replies.push(JSON.parse(options.body).text);
+        return Response.json({ ok: true });
+      },
+      store,
+      syncCommands: false,
+    });
+
+  await run(message(111, "/stop"));
+  assert.equal(store.snapshot().adminPaused, true);
+  assert.match(replies.at(-1), /Pausiert/);
+  assert.match(replies.at(-1), /Befehle bleiben verfügbar/);
+
+  await run(message(111, "/list"));
+  assert.match(replies.at(-1), /Admin: pausiert/);
+
+  await run(message(111, "/add @annab"));
+  assert.equal(store.snapshot().users.annab.subscribed, false);
+  assert.equal(store.snapshot().adminPaused, true);
+
+  await run(message(111, "/stop"));
+  assert.match(replies.at(-1), /schon pausiert/);
+
+  await run(message(111, "/start"));
+  assert.equal(store.snapshot().adminPaused, false);
+  assert.match(replies.at(-1), /Fortgesetzt/);
+  await run(message(111, "/list"));
+  assert.match(replies.at(-1), /Admin: empfängt/);
+  await run(message(111, "/start"));
+  assert.match(replies.at(-1), /schon jede Anfrage/);
+});

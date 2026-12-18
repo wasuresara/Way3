@@ -85,17 +85,19 @@ function telegramConfig(env) {
 async function recipientChatIds(env, deps, repo) {
   const admin = String(env.TELEGRAM_CHAT_ID || "").trim();
   let extra = [];
+  let adminPaused = false;
   try {
     if (deps.subscribers) extra = await deps.subscribers();
-    else if (repo?.configured) {
+    else if (repo?.configured && repo.read) {
       const data = await repo.read();
       extra = data ? subscriberChatIds(data) : [];
+      adminPaused = Boolean(data?.adminPaused);
     }
   } catch {
     extra = [];
   }
   const ids = [];
-  if (admin) ids.push(admin);
+  if (admin && !adminPaused) ids.push(admin);
   for (const id of extra) {
     const value = String(id || "").trim();
     if (value && !ids.includes(value)) ids.push(value);
@@ -186,6 +188,7 @@ export async function handleInquiry(request, deps = {}) {
     const origin = requestOrigin(request, env);
     const secret = linkSecret(env);
     let adminOk = false;
+    let delivered = false;
     for (const chatId of chatIds) {
       const markup = inquiryId
         ? inquiryKeyboard({
@@ -203,6 +206,7 @@ export async function handleInquiry(request, deps = {}) {
         rendered,
         markup,
       );
+      if (sent.ok) delivered = true;
       if (sent.ok && chatId === telegram.chatId) adminOk = true;
       if (sent.ok && sent.messageId && inquiryId && repo.saveMessage) {
         try {
@@ -212,7 +216,10 @@ export async function handleInquiry(request, deps = {}) {
         }
       }
     }
-    if (adminOk) return json({ ok: true }, 200, request);
+    const adminTargeted = chatIds.includes(telegram.chatId);
+    if (adminOk || (!adminTargeted && delivered)) {
+      return json({ ok: true }, 200, request);
+    }
   }
 
   try {

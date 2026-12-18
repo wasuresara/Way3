@@ -74,7 +74,7 @@ export const COMMANDS = [
   {
     name: "add",
     group: "team",
-    audience: "admin",
+    audience: "plus",
     usage: "@username",
     menu: "Person freischalten",
     summary: "Schaltet jemanden frei. Die Person schickt danach /start.",
