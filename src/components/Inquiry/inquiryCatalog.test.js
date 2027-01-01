@@ -30,6 +30,10 @@ test("cart and contact hints exist in every language", () => {
     assert.ok(language.contactNeed);
     assert.ok(language.nameError);
     assert.ok(language.contactError);
+    assert.ok(language.stepService);
+    assert.ok(language.stepLength);
+    assert.ok(language.lengthFirst);
+    assert.ok(language.lengthMismatch);
   }
 });
 
@@ -156,6 +160,21 @@ test("sunday, past dates, and early slots are rejected", () => {
   );
   assert.equal(closed.ok, false);
   assert.equal(closed.error, "sunday");
+});
+
+test("the API still accepts a service that does not need a hair length", () => {
+  const result = normalizeInquiry(
+    {
+      name: "Anna",
+      email: "anna@example.com",
+      services: [{ id: "colour:8" }],
+      date: "2026-12-08",
+      time: "11:00",
+    },
+    MONDAY_MORNING,
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.record.hairLength, "");
 });
 
 test("a valid wish records services, length, and the estimate", () => {
