@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import { t } from "../../i18n";
@@ -15,13 +16,11 @@ import {
   berlinNow,
   categories,
   isSunday,
-  lockedLength,
   menuFor,
   normalizeInquiry,
   present,
   presentMenu,
   quoteSelection,
-  serviceNeedsLength,
   slotsForDate,
 } from "./inquiryCatalog.js";
 import s from "./InquiryForm.module.css";
@@ -103,9 +102,46 @@ function SubmitButton({ className, sending, label, form }) {
   );
 }
 
-function errorToast(message) {
+function PriceDock({
+  text,
+  estimateText,
+  quote,
+  sending,
+  dockRef,
+  sticky = false,
+}) {
+  return (
+    <div
+      ref={dockRef}
+      className={`${s.priceDock}${sticky ? ` ${s.priceDockSticky}` : ""}`}
+      data-inquiry-dock={sticky ? "sticky" : "flow"}
+    >
+      <div className={s.priceDockInner}>
+        <div className={s.priceDockCopy}>
+          <p className={s.dockLabel}>{text.estimate}</p>
+          <p className={s.dockPrice} aria-live="polite">
+            {estimateText}
+          </p>
+          {quote.open > 0 && <p className={s.dockNote}>{text.estimateOpen}</p>}
+          {quote.pending > 0 && quote.label && (
+            <p className={s.dockNote}>{text.lengthFirst}</p>
+          )}
+        </div>
+        <SubmitButton
+          sending={sending}
+          label={text.submit}
+          className={sticky ? s.stickySubmit : ""}
+          form="linksModal"
+        />
+      </div>
+    </div>
+  );
+}
+
+function errorToast(message, extra = {}) {
   const dark = window.matchMedia?.("(prefers-color-scheme: dark)").matches;
   toast.error(message, {
+    ...extra,
     style: {
       borderRadius: "12px",
       background: dark ? "#2a2a2a" : "#fff",
@@ -151,9 +187,18 @@ function contactGate(name, email, phone) {
   };
 }
 
+function isTypingField(node) {
+  if (!node || node === document.body) return false;
+  const tag = node.tagName;
+  return tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+}
+
 function InquiryForm({ language = "de" }) {
   const navigate = useNavigate();
   const text = t(language, copy);
+  const formRef = useRef(null);
+  const dockRef = useRef(null);
+  const lengthRef = useRef(null);
   const nameRef = useRef(null);
   const emailRef = useRef(null);
   const phoneRef = useRef(null);
@@ -178,6 +223,11 @@ function InquiryForm({ language = "de" }) {
     phone: false,
   });
   const [focusTick, setFocusTick] = useState(0);
+  const [formNear, setFormNear] = useState(false);
+  const [dockInView, setDockInView] = useState(true);
+  const [typing, setTyping] = useState(false);
+  const [consentOpen, setConsentOpen] = useState(false);
+  const hadSelection = useRef(false);
 
   const today = berlinNow().date;
   const maxDate = addDays(today, MAX_DAYS_AHEAD);
@@ -192,10 +242,17 @@ function InquiryForm({ language = "de" }) {
     () => quoteSelection(selected, lengthId, language),
     [selected, lengthId, language],
   );
-  const needsLength = selected.some((id) => serviceNeedsLength(id));
+  const cartLines = useMemo(() => {
+    if (lengthId) return quote.lines;
+    return selected
+      .map((id) => presentMenu(id, "", language))
+      .filter((line) => line?.available);
+  }, [lengthId, quote.lines, selected, language]);
   const lengthItem = HAIR_LENGTHS.find((item) => item.id === lengthId);
   const lengthText = lengthItem ? t(language, lengthItem.label) : "";
   const wishParts = [formatWishDate(date, language), time].filter(Boolean);
+  const showLengthStep = selected.length > 0;
+  const stickyVisible = formNear && !dockInView && !typing && !consentOpen;
 
   useEffect(() => {
     if (time && !slots.includes(time)) setTime("");
@@ -226,6 +283,95 @@ function InquiryForm({ language = "de" }) {
     });
   }, [focusTick]);
 
+  useEffect(() => {
+    if (showLengthStep && !hadSelection.current) {
+      const reduce = window.matchMedia?.(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      lengthRef.current?.scrollIntoView({
+        block: "center",
+        behavior: reduce ? "auto" : "smooth",
+      });
+    }
+    hadSelection.current = showLengthStep;
+  }, [showLengthStep]);
+
+  useEffect(() => {
+    const form = formRef.current;
+    const dock = dockRef.current;
+    if (!form || !dock) return undefined;
+
+    const update = () => {
+      const viewH = window.innerHeight;
+      const formBox = form.getBoundingClientRect();
+      setFormNear(formBox.bottom > 24 && formBox.top < viewH - 24);
+      const dockBox = dock.getBoundingClientRect();
+      setDockInView(
+        dockBox.height > 0 && dockBox.bottom > 8 && dockBox.top < viewH - 24,
+      );
+    };
+
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    const observer = new IntersectionObserver(update, {
+      threshold: [0, 0.25, 1],
+    });
+    observer.observe(form);
+    observer.observe(dock);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      observer.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return undefined;
+
+    const syncTyping = () => {
+      const active = document.activeElement;
+      setTyping(form.contains(active) && isTypingField(active));
+    };
+    const onFocusIn = () => syncTyping();
+    const onFocusOut = () => {
+      window.setTimeout(syncTyping, 0);
+    };
+    const viewport = window.visualViewport;
+    const onViewport = () => {
+      if (!viewport) return;
+      const keyboardOpen = window.innerHeight - viewport.height > 120;
+      if (keyboardOpen) setTyping(true);
+      else syncTyping();
+    };
+
+    form.addEventListener("focusin", onFocusIn);
+    form.addEventListener("focusout", onFocusOut);
+    viewport?.addEventListener("resize", onViewport);
+    viewport?.addEventListener("scroll", onViewport);
+    return () => {
+      form.removeEventListener("focusin", onFocusIn);
+      form.removeEventListener("focusout", onFocusOut);
+      viewport?.removeEventListener("resize", onViewport);
+      viewport?.removeEventListener("scroll", onViewport);
+    };
+  }, []);
+
+  useEffect(() => {
+    const measure = () => {
+      setConsentOpen(Boolean(document.querySelector("[data-consent-banner]")));
+    };
+    measure();
+    const observer = new MutationObserver(measure);
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
   const dateIssue = !date
     ? ""
     : date < today
@@ -235,10 +381,14 @@ function InquiryForm({ language = "de" }) {
         : "";
 
   const chooseLength = (id) => {
-    setLengthId(id);
-    setSelected((current) =>
-      current.filter((key) => present(key, id, language)?.available),
+    const next = selected.filter(
+      (key) => present(key, id, language)?.available,
     );
+    setLengthId(next.length ? id : "");
+    setSelected(next);
+    if (next.length < selected.length) {
+      errorToast(text.lengthMismatch, { position: "top-center" });
+    }
   };
 
   const toggle = (id) => {
@@ -246,16 +396,11 @@ function InquiryForm({ language = "de" }) {
       setSelected((current) => current.filter((key) => key !== id));
       return;
     }
-    const locked = lockedLength(id);
-    const base = locked
-      ? selected.filter((key) => present(key, locked, language)?.available)
-      : selected;
-    if (base.length >= MAX_SERVICES) {
+    if (selected.length >= MAX_SERVICES) {
       errorToast(text.maxError);
       return;
     }
-    if (locked) setLengthId(locked);
-    setSelected([...base, id]);
+    setSelected([...selected, id]);
   };
 
   const relaxIssues = (nextName, nextEmail, nextPhone) => {
@@ -270,6 +415,21 @@ function InquiryForm({ language = "de" }) {
   const onSubmit = async (event) => {
     event.preventDefault();
     if (sending) return;
+    if (!selected.length) {
+      errorToast(text.serviceError);
+      return;
+    }
+    if (!lengthId) {
+      errorToast(text.lengthError);
+      lengthRef.current?.scrollIntoView({
+        block: "center",
+        behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)")
+          .matches
+          ? "auto"
+          : "smooth",
+      });
+      return;
+    }
     const gate = contactGate(name, email, phone);
     if (gate.blocked) {
       setIssues({
@@ -309,317 +469,337 @@ function InquiryForm({ language = "de" }) {
     }
   };
 
-  const estimateText =
-    quote.label || (quote.pending ? text.lengthFirst : text.estimateEmpty);
+  const estimateText = !selected.length
+    ? text.estimateEmpty
+    : !lengthId
+      ? text.lengthFirst
+      : quote.label || (quote.pending ? text.lengthFirst : text.estimateEmpty);
 
   return (
-    <form
-      id="linksModal"
-      data-inquiry="guided"
-      className={s.layout}
-      onSubmit={onSubmit}
-      noValidate
-    >
-      <div className={`${formStyles.formm} ${s.form}`}>
-        <h2>{text.title}</h2>
-        <p className={s.intro}>{text.intro}</p>
+    <>
+      <form
+        id="linksModal"
+        ref={formRef}
+        data-inquiry="guided"
+        className={`${s.layout}${stickyVisible ? ` ${s.layoutDocked}` : ""}`}
+        onSubmit={onSubmit}
+        noValidate
+      >
+        <div className={`${formStyles.formm} ${s.form}`}>
+          <h2>{text.title}</h2>
+          <p className={s.intro}>{text.intro}</p>
 
-        <fieldset className={s.group}>
-          <legend className={formStyles.label1}>{text.category}</legend>
-          <div className={s.typeGrid}>
-            {categories().map((item) => {
-              const pressed = category === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  className={`${formStyles.buttonMain} ${s.typeBtn}${pressed ? ` ${s.pressed}` : ""}`}
-                  aria-pressed={pressed}
-                  onClick={() => setCategory(item.key)}
-                >
-                  <span className={s.typeLabel}>{t(language, item.title)}</span>
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-
-        {category && (
+          <p className={s.step}>{text.stepService}</p>
           <fieldset className={s.group}>
-            <legend className={formStyles.label1}>{text.service}</legend>
-            <p className={s.hint}>{text.multi}</p>
-            <div className={s.services}>
-              {menu.length === 0 && (
-                <p className={s.hint}>{text.emptyChoice}</p>
-              )}
-              {menu.map((item) => {
-                const on = selected.includes(item.id);
+            <legend className={formStyles.label1}>{text.category}</legend>
+            <div className={s.typeGrid}>
+              {categories().map((item) => {
+                const pressed = category === item.key;
                 return (
                   <button
-                    key={item.id}
+                    key={item.key}
                     type="button"
-                    className={`${formStyles.buttonMain} ${s.serviceBtn} ${on ? s.pressed : ""}`}
-                    aria-pressed={on}
-                    onClick={() => toggle(item.id)}
+                    className={`${formStyles.buttonMain} ${s.typeBtn}${pressed ? ` ${s.pressed}` : ""}`}
+                    aria-pressed={pressed}
+                    onClick={() => setCategory(item.key)}
                   >
-                    <span className={s.name}>{item.name}</span>
-                    <span className={s.price}>{item.priceText}</span>
+                    <span className={s.typeLabel}>
+                      {t(language, item.title)}
+                    </span>
                   </button>
                 );
               })}
             </div>
           </fieldset>
-        )}
 
-        {needsLength && (
-          <fieldset className={s.group}>
-            <legend className={formStyles.label1}>{text.length}</legend>
-            <div className={s.strip} data-strip="">
-              {HAIR_LENGTHS.map((item) => (
-                <ChipButton
-                  key={item.id}
-                  pressed={lengthId === item.id}
-                  onClick={() => chooseLength(item.id)}
-                >
-                  {t(language, item.label)}
-                </ChipButton>
-              ))}
-            </div>
-            <p className={s.hint}>{text.lengthHint}</p>
-            {!lengthId && <p className={s.hint}>{text.lengthFirst}</p>}
-          </fieldset>
-        )}
+          {category && (
+            <fieldset className={s.group}>
+              <legend className={formStyles.label1}>{text.service}</legend>
+              <p className={s.hint}>{text.multi}</p>
+              <div className={s.services}>
+                {menu.length === 0 && (
+                  <p className={s.hint}>{text.emptyChoice}</p>
+                )}
+                {menu.map((item) => {
+                  const on = selected.includes(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`${formStyles.buttonMain} ${s.serviceBtn} ${on ? s.pressed : ""}`}
+                      aria-pressed={on}
+                      onClick={() => toggle(item.id)}
+                    >
+                      <span className={s.name}>{item.name}</span>
+                      <span className={s.price}>{item.priceText}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
 
-        <div className={formStyles.Forms}>
-          <label className={formStyles.label1} htmlFor="inquiry-date">
-            {text.date}
-          </label>
-          <input
-            id="inquiry-date"
-            type="date"
-            name="preferred_date"
-            min={today}
-            max={maxDate}
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
-          {dateIssue === "past" && (
-            <p className={s.alert} role="alert">
-              {text.pastError}
-            </p>
+          {showLengthStep && (
+            <fieldset className={`${s.group} ${s.lengthStep}`} ref={lengthRef}>
+              <legend className={s.step}>{text.stepLength}</legend>
+              <div className={s.strip} data-strip="">
+                {HAIR_LENGTHS.map((item) => (
+                  <ChipButton
+                    key={item.id}
+                    pressed={lengthId === item.id}
+                    onClick={() => chooseLength(item.id)}
+                  >
+                    {t(language, item.label)}
+                  </ChipButton>
+                ))}
+              </div>
+              <p className={s.hint}>{text.lengthHint}</p>
+              {!lengthId && <p className={s.hint}>{text.lengthFirst}</p>}
+            </fieldset>
           )}
-          {dateIssue === "sunday" && (
-            <p className={s.alert} role="alert">
-              {text.sundayError}
-            </p>
-          )}
-        </div>
-        <div className={formStyles.Forms}>
-          <label className={formStyles.label1} htmlFor="inquiry-time">
-            {text.time}
-          </label>
-          <select
-            id="inquiry-time"
-            name="preferred_time"
-            className={formStyles["input-select"]}
-            value={time}
-            disabled={!date || dateIssue !== "" || slots.length === 0}
-            onChange={(event) => setTime(event.target.value)}
-          >
-            <option value="">{text.timePlaceholder}</option>
-            {slots.map((slot) => (
-              <option key={slot} value={slot}>
-                {slot}
-              </option>
-            ))}
-          </select>
-          <p className={s.hint}>{text.hours}</p>
-          {date && !dateIssue && slots.length === 0 && (
-            <p className={s.alert} role="alert">
-              {text.noSlots}
-            </p>
-          )}
-        </div>
 
-        <fieldset className={s.group}>
-          <legend className={formStyles.label1}>{text.contactLanguage}</legend>
-          <div className={s.strip} data-strip="">
-            {CONTACT_LANGUAGES.map((item) => (
-              <ChipButton
-                key={item.id}
-                pressed={contactLanguage === item.id}
-                ariaLabel={item.name}
-                onClick={() => {
-                  contactTouched.current = true;
-                  setContactLanguage(item.id);
-                }}
-              >
-                {item.flag} {item.label}
-              </ChipButton>
-            ))}
-          </div>
-          <p className={s.hint}>{text.contactHint}</p>
-        </fieldset>
-
-        <div className={s.hp} aria-hidden="true">
-          <label>
-            Fax
-            <input
-              type="text"
-              name="hp_field"
-              tabIndex={-1}
-              autoComplete="off"
-              value={hpField}
-              onChange={(event) => setHpField(event.target.value)}
-            />
-          </label>
-        </div>
-      </div>
-
-      <aside className={s.checkout} aria-label={text.cart}>
-        <div className={s.cart}>
-          <p className={s.dockLabel}>{text.cart}</p>
-          {quote.lines.length === 0 ? (
-            <p className={s.hint}>{text.cartEmpty}</p>
-          ) : (
-            <div className={s.services}>
-              {quote.lines.map((line) => (
-                <button
-                  key={line.id}
-                  type="button"
-                  className={`${formStyles.buttonMain} ${s.pick} ${s.pressed}`}
-                  aria-pressed="true"
-                  aria-label={`${text.remove}: ${line.name}`}
-                  onClick={() => toggle(line.id)}
-                >
-                  <span className={s.name}>
-                    {line.name}
-                    {line.lengthLabel && !line.name.includes(line.lengthLabel)
-                      ? ` · ${line.lengthLabel}`
-                      : ""}
-                  </span>
-                  <span className={s.price}>{line.priceText}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {needsLength && lengthText && (
-            <p className={s.cartMeta}>
-              <span>{text.length}</span>
-              <span>{lengthText}</span>
-            </p>
-          )}
-          <p className={s.dockLabel}>{text.estimate}</p>
-          <p className={s.dockPrice} aria-live="polite">
-            {estimateText}
-          </p>
-          {quote.open > 0 && <p className={s.dockNote}>{text.estimateOpen}</p>}
-          {quote.pending > 0 && quote.label && (
-            <p className={s.dockNote}>{text.lengthFirst}</p>
-          )}
-          {wishParts.length > 0 && (
-            <p className={s.cartMeta}>
-              <span>{date ? text.date : text.time}</span>
-              <span>{wishParts.join(" · ")}</span>
-            </p>
-          )}
-          <p className={s.dockNote}>{text.wish}</p>
-        </div>
-
-        <div className={s.contact}>
-          <p className={s.hint}>{text.contactNeed}</p>
-          <div
-            className={`${formStyles.Forms} ${issues.name ? s.missing : ""}`}
-          >
-            <label className={formStyles.label1} htmlFor="inquiry-name">
-              {text.name}
+          <div className={formStyles.Forms}>
+            <label className={formStyles.label1} htmlFor="inquiry-date">
+              {text.date}
             </label>
             <input
-              id="inquiry-name"
-              ref={nameRef}
-              type="text"
-              name="name"
-              autoComplete="name"
-              aria-invalid={issues.name || undefined}
-              aria-describedby={issues.name ? "inquiry-name-hint" : undefined}
-              value={name}
-              onChange={(event) => {
-                const value = event.target.value;
-                setName(value);
-                relaxIssues(value, email, phone);
-              }}
+              id="inquiry-date"
+              type="date"
+              name="preferred_date"
+              min={today}
+              max={maxDate}
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
             />
-            {issues.name && (
-              <p className={s.alert} id="inquiry-name-hint" role="alert">
-                {text.nameError}
+            {dateIssue === "past" && (
+              <p className={s.alert} role="alert">
+                {text.pastError}
+              </p>
+            )}
+            {dateIssue === "sunday" && (
+              <p className={s.alert} role="alert">
+                {text.sundayError}
               </p>
             )}
           </div>
-          <div
-            className={`${formStyles.Forms} ${issues.email ? s.missing : ""}`}
-          >
-            <label className={formStyles.label1} htmlFor="inquiry-email">
-              {text.email}
+          <div className={formStyles.Forms}>
+            <label className={formStyles.label1} htmlFor="inquiry-time">
+              {text.time}
             </label>
-            <input
-              id="inquiry-email"
-              ref={emailRef}
-              type="email"
-              name="email"
-              autoComplete="email"
-              inputMode="email"
-              aria-invalid={issues.email || undefined}
-              aria-describedby={
-                issues.email || issues.phone
-                  ? "inquiry-contact-hint"
-                  : undefined
-              }
-              value={email}
-              onChange={(event) => {
-                const value = event.target.value;
-                setEmail(value);
-                relaxIssues(name, value, phone);
-              }}
-            />
+            <select
+              id="inquiry-time"
+              name="preferred_time"
+              className={formStyles["input-select"]}
+              value={time}
+              disabled={!date || dateIssue !== "" || slots.length === 0}
+              onChange={(event) => setTime(event.target.value)}
+            >
+              <option value="">{text.timePlaceholder}</option>
+              {slots.map((slot) => (
+                <option key={slot} value={slot}>
+                  {slot}
+                </option>
+              ))}
+            </select>
+            <p className={s.hint}>{text.hours}</p>
+            {date && !dateIssue && slots.length === 0 && (
+              <p className={s.alert} role="alert">
+                {text.noSlots}
+              </p>
+            )}
           </div>
-          <div
-            className={`${formStyles.Forms} ${issues.phone ? s.missing : ""}`}
-          >
-            <label className={formStyles.label1} htmlFor="inquiry-phone">
-              {text.phone}
+
+          <fieldset className={s.group}>
+            <legend className={formStyles.label1}>
+              {text.contactLanguage}
+            </legend>
+            <div className={s.strip} data-strip="">
+              {CONTACT_LANGUAGES.map((item) => (
+                <ChipButton
+                  key={item.id}
+                  pressed={contactLanguage === item.id}
+                  ariaLabel={item.name}
+                  onClick={() => {
+                    contactTouched.current = true;
+                    setContactLanguage(item.id);
+                  }}
+                >
+                  {item.flag} {item.label}
+                </ChipButton>
+              ))}
+            </div>
+            <p className={s.hint}>{text.contactHint}</p>
+          </fieldset>
+
+          <div className={s.hp} aria-hidden="true">
+            <label>
+              Fax
+              <input
+                type="text"
+                name="hp_field"
+                tabIndex={-1}
+                autoComplete="off"
+                value={hpField}
+                onChange={(event) => setHpField(event.target.value)}
+              />
             </label>
-            <input
-              id="inquiry-phone"
-              ref={phoneRef}
-              type="tel"
-              name="phone"
-              autoComplete="tel"
-              inputMode="tel"
-              aria-invalid={issues.phone || undefined}
-              aria-describedby={
-                issues.email || issues.phone
-                  ? "inquiry-contact-hint"
-                  : undefined
-              }
-              value={phone}
-              onChange={(event) => {
-                const value = event.target.value;
-                setPhone(value);
-                relaxIssues(name, email, value);
-              }}
-            />
           </div>
-          {(issues.email || issues.phone) && (
-            <p className={s.alert} id="inquiry-contact-hint" role="alert">
-              {text.contactError}
-            </p>
-          )}
         </div>
 
-        <p className={s.hint}>{text.privacy}</p>
-        <SubmitButton sending={sending} label={text.submit} className="" />
-      </aside>
-    </form>
+        <aside className={s.checkout} aria-label={text.cart}>
+          <div className={s.cart}>
+            <p className={s.dockLabel}>{text.cart}</p>
+            {cartLines.length === 0 ? (
+              <p className={s.hint}>{text.cartEmpty}</p>
+            ) : (
+              <div className={s.services}>
+                {cartLines.map((line) => (
+                  <button
+                    key={line.id}
+                    type="button"
+                    className={`${formStyles.buttonMain} ${s.pick} ${s.pressed}`}
+                    aria-pressed="true"
+                    aria-label={`${text.remove}: ${line.name}`}
+                    onClick={() => toggle(line.id)}
+                  >
+                    <span className={s.name}>
+                      {line.name}
+                      {line.lengthLabel && !line.name.includes(line.lengthLabel)
+                        ? ` · ${line.lengthLabel}`
+                        : ""}
+                    </span>
+                    <span className={s.price}>{line.priceText}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {selected.length > 0 && lengthText && (
+              <p className={s.cartMeta}>
+                <span>{text.length}</span>
+                <span>{lengthText}</span>
+              </p>
+            )}
+            {wishParts.length > 0 && (
+              <p className={s.cartMeta}>
+                <span>{date ? text.date : text.time}</span>
+                <span>{wishParts.join(" · ")}</span>
+              </p>
+            )}
+            <p className={s.dockNote}>{text.wish}</p>
+          </div>
+
+          <div className={s.contact}>
+            <p className={s.hint}>{text.contactNeed}</p>
+            <div
+              className={`${formStyles.Forms} ${issues.name ? s.missing : ""}`}
+            >
+              <label className={formStyles.label1} htmlFor="inquiry-name">
+                {text.name}
+              </label>
+              <input
+                id="inquiry-name"
+                ref={nameRef}
+                type="text"
+                name="name"
+                autoComplete="name"
+                aria-invalid={issues.name || undefined}
+                aria-describedby={issues.name ? "inquiry-name-hint" : undefined}
+                value={name}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setName(value);
+                  relaxIssues(value, email, phone);
+                }}
+              />
+              {issues.name && (
+                <p className={s.alert} id="inquiry-name-hint" role="alert">
+                  {text.nameError}
+                </p>
+              )}
+            </div>
+            <div
+              className={`${formStyles.Forms} ${issues.email ? s.missing : ""}`}
+            >
+              <label className={formStyles.label1} htmlFor="inquiry-email">
+                {text.email}
+              </label>
+              <input
+                id="inquiry-email"
+                ref={emailRef}
+                type="email"
+                name="email"
+                autoComplete="email"
+                inputMode="email"
+                aria-invalid={issues.email || undefined}
+                aria-describedby={
+                  issues.email || issues.phone
+                    ? "inquiry-contact-hint"
+                    : undefined
+                }
+                value={email}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setEmail(value);
+                  relaxIssues(name, value, phone);
+                }}
+              />
+            </div>
+            <div
+              className={`${formStyles.Forms} ${issues.phone ? s.missing : ""}`}
+            >
+              <label className={formStyles.label1} htmlFor="inquiry-phone">
+                {text.phone}
+              </label>
+              <input
+                id="inquiry-phone"
+                ref={phoneRef}
+                type="tel"
+                name="phone"
+                autoComplete="tel"
+                inputMode="tel"
+                aria-invalid={issues.phone || undefined}
+                aria-describedby={
+                  issues.email || issues.phone
+                    ? "inquiry-contact-hint"
+                    : undefined
+                }
+                value={phone}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setPhone(value);
+                  relaxIssues(name, email, value);
+                }}
+              />
+            </div>
+            {(issues.email || issues.phone) && (
+              <p className={s.alert} id="inquiry-contact-hint" role="alert">
+                {text.contactError}
+              </p>
+            )}
+          </div>
+
+          <p className={s.hint}>{text.privacy}</p>
+          <PriceDock
+            text={text}
+            estimateText={estimateText}
+            quote={quote}
+            sending={sending}
+            dockRef={dockRef}
+          />
+        </aside>
+      </form>
+      {stickyVisible &&
+        createPortal(
+          <PriceDock
+            text={text}
+            estimateText={estimateText}
+            quote={quote}
+            sending={sending}
+            sticky
+          />,
+          document.body,
+        )}
+    </>
   );
 }
 
